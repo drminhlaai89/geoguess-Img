@@ -27,7 +27,7 @@ const predictionCache = new Map();
 // Initialize with keys from backend
 async function init() {
     try {
-        const response = await fetch('/file/Location_detection/public/api/keys');
+        const response = await fetch('https://geoguess-img.onrender.com/api/keys');
         if (!response.ok) {
             throw new Error(`HTTP error! status: ${response.status}`);
         }

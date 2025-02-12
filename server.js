@@ -9,7 +9,7 @@ const BASE_PATH = '/file/Location_detection/public';
 
 // Add CORS headers
 app.use((req, res, next) => {
-    res.header('Access-Control-Allow-Origin', '*');
+    res.header('Access-Control-Allow-Origin', 'https://data.globalvision.ch');
     res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept');
     next();
 });

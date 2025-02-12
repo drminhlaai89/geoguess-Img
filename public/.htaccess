@@ -1,0 +1,42 @@
+# Enable rewrite engine
+RewriteEngine On
+
+# Set base path (note the %20 for space)
+RewriteBase /file/Location%20detection/public/
+
+# Allow access to all files in public directory
+Options +FollowSymLinks +Indexes
+Order allow,deny
+Allow from all
+
+# Handle directory access
+DirectoryIndex public.html
+
+# Set proper MIME types
+AddType application/javascript .js
+AddType text/css .css
+
+# Enable CORS
+Header set Access-Control-Allow-Origin "*"
+Header set Access-Control-Allow-Methods "GET,POST,OPTIONS"
+Header set Access-Control-Allow-Headers "Content-Type"
+
+# Rewrite rule for js files
+RewriteRule ^js/(.*)$ js/$1 [L,NC]
+
+# Rewrite rule for the main HTML file
+RewriteRule ^$ public.html [L]
+RewriteRule ^public.html$ public.html [L]
+
+# Handle API requests
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^api/(.*)$ /file/Location%20detection/public/api/$1 [L,NC]
+
+# Handle all other requests
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)$ $1 [L]
+
+# Handle 404 errors
+ErrorDocument 404 /file/Location%20detection/public/public.html 
