@@ -56,9 +56,9 @@ function initMap() {
             zoom: 16,
             tilt: 30,
             minZoom: 3,
-            maxZoom: 18, // Reduce max zoom to prevent tile loading issues
+            maxZoom: 18,
             attribution: '© MapTiler © OpenStreetMap contributors',
-            disabled: false // Enable all controls
+            disabled: false
         });
 
         // Add tile layers with error handling and retries
@@ -72,7 +72,7 @@ function initMap() {
                     if (retries < maxRetries) {
                         retries++;
                         console.log(`Retrying tile load (${retries}/${maxRetries})...`);
-                        setTimeout(loadTiles, 1000); // Wait 1 second before retry
+                        setTimeout(loadTiles, 1000);
                     }
                 }
             };
@@ -81,35 +81,7 @@ function initMap() {
 
         // Add base tile layers with proper URL format
         const streetTileUrl = `https://api.maptiler.com/maps/basic-v2/{z}/{x}/{y}.png?key=${MAPTILER_KEY}`;
-        const satelliteTileUrl = `https://api.maptiler.com/maps/hybrid/{z}/{x}/{y}.jpg?key=${MAPTILER_KEY}`;
-
-        // Add initial street layer
         addMapTiles(streetTileUrl);
-
-        // Add style toggle with error handling
-        const controls = document.querySelector('.controls');
-        const styleToggle = document.createElement('button');
-        styleToggle.className = 'style-toggle';
-        styleToggle.textContent = 'Show Satellite View';
-        styleToggle.onclick = async function() {
-            try {
-                const layers = document.querySelectorAll('.osmb-layer');
-                layers.forEach(layer => layer.remove());
-
-                if (currentStyle === 'streets') {
-                    await addMapTiles(satelliteTileUrl);
-                    currentStyle = 'satellite';
-                    styleToggle.textContent = 'Show Street View';
-                } else {
-                    await addMapTiles(streetTileUrl);
-                    currentStyle = 'streets';
-                    styleToggle.textContent = 'Show Satellite View';
-                }
-            } catch (error) {
-                console.error('Error toggling map style:', error);
-            }
-        };
-        controls.appendChild(styleToggle);
 
         // Add building tiles
         map.addGeoJSONTiles(
@@ -132,9 +104,42 @@ function initMap() {
             updateLocationInfo(pos.latitude, pos.longitude);
         });
 
+        // Initialize map style buttons
+        const mapStyleControls = document.querySelector('.map-style-controls');
+        if (mapStyleControls) {
+            const streetBtn = mapStyleControls.querySelector('[onclick="setMapStyle(\'streets\')"]');
+            const satelliteBtn = mapStyleControls.querySelector('[onclick="setMapStyle(\'satellite\')"]');
+
+            if (streetBtn && satelliteBtn) {
+                streetBtn.onclick = () => setMapStyle('streets');
+                satelliteBtn.onclick = () => setMapStyle('satellite');
+            }
+        }
+
     } catch (error) {
         console.error('Error initializing map:', error);
         document.getElementById('map').innerHTML = 'Error loading map. Please refresh the page.';
+    }
+}
+
+// Add map style toggle function
+async function setMapStyle(style) {
+    try {
+        const layers = document.querySelectorAll('.osmb-layer');
+        layers.forEach(layer => layer.remove());
+
+        const streetTileUrl = `https://api.maptiler.com/maps/basic-v2/{z}/{x}/{y}.png?key=${MAPTILER_KEY}`;
+        const satelliteTileUrl = `https://api.maptiler.com/maps/hybrid/{z}/{x}/{y}.jpg?key=${MAPTILER_KEY}`;
+
+        if (style === 'streets') {
+            await addMapTiles(streetTileUrl);
+            currentStyle = 'streets';
+        } else {
+            await addMapTiles(satelliteTileUrl);
+            currentStyle = 'satellite';
+        }
+    } catch (error) {
+        console.error('Error toggling map style:', error);
     }
 }
 

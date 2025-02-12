@@ -68,10 +68,10 @@
             right: 0;
             top: 0;
             bottom: 0;
-            width: 300px;
-            background: rgba(26, 26, 26, 0.9);
+            width: 480px;
+            background: rgba(26, 26, 26, 0.95);
             color: white;
-            padding: 20px;
+            padding: 10px;
             box-sizing: border-box;
             z-index: 1000;
             transition: transform 0.3s ease;
@@ -108,10 +108,10 @@
         @media (max-width: 768px) {
             .sidebar {
                 width: 100%;
-                height: auto;
-                bottom: 0;
+                height: 60%;
                 top: auto;
-                transform: translateY(calc(100% - 60px));
+                bottom: 0;
+                transform: translateY(calc(100% - 40px));
             }
             
             .sidebar.expanded {
@@ -239,6 +239,125 @@
         .style-toggle:hover {
             background: #555;
         }
+
+        .coordinates-section {
+            background: rgba(40, 40, 40, 0.9);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        .coordinate {
+            display: flex;
+            align-items: center;
+            margin: 5px 0;
+            padding: 8px;
+            background: rgba(60, 60, 60, 0.5);
+            border-radius: 4px;
+        }
+
+        .coordinate label {
+            width: 80px;
+            color: #aaa;
+        }
+
+        .coordinate-value {
+            flex: 1;
+            font-family: monospace;
+            font-size: 0.95em;
+            color: #fff;
+        }
+
+        .copy-coordinates {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            padding: 4px 8px;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            opacity: 0.6;
+            font-size: 0.85em;
+            color: #fff;
+        }
+
+        .copy-coordinates:hover {
+            opacity: 1;
+        }
+
+        .info-containers-row {
+            display: flex;
+            gap: 8px;
+            margin: 6px 0;
+        }
+
+        .info-container {
+            position: relative;
+            background: rgba(20, 20, 20, 0.95);
+            padding: 12px;
+            border-radius: 4px;
+            flex: 1;
+        }
+
+        .info-box {
+            background: transparent;
+            padding: 0;
+            margin: 0;
+        }
+
+        .info-row {
+            display: flex;
+            flex-direction: column;
+            padding: 8px 0;
+
+        }
+
+        .info-row:last-child {
+            border-bottom: none;
+        }
+
+        .info-row label {
+            color: #666;
+            font-size: 0.9em;
+            margin-bottom: 6px;
+        }
+
+        .info-row span {
+            color: #fff;
+            font-size: 0.95em;
+            padding-left: 4px;
+        }
+
+        .value-container {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .action-buttons {
+            margin-top: auto;
+            padding-top: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .share-btn {
+            flex: 1;
+            margin-right: 8px;
+            padding: 8px;
+            background: #333;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+            font-size: 0.9em;
+        }
+
+        .share-btn:hover {
+            background: #555;
+        }
     </style>
 </head>
 <body>
@@ -256,17 +375,60 @@
     <div class="sidebar">
         <button class="sidebar-toggle" onclick="toggleSidebar()">▼ Location Details</button>
         <div class="location-info">
-            <p>Latitude: <span id="lat"></span></p>
-            <p>Longitude: <span id="lng"></span></p>
-            <p>City: <span id="city"></span></p>
-            <p>Country: <span id="country"></span></p>
-            
-            <div id="imagePreview"></div>
+            <div id="imagePreview" class="preview-section"></div>
             <p id="uploadStatus" style="color: #ff4444;"></p>
+
+            <!-- Container for side-by-side boxes -->
+            <div class="info-containers-row">
+                <!-- First container for coordinates -->
+                <div class="info-container">
+                    <button class="copy-coordinates" onclick="copyCoordinates()">📋</button>
+                    <div class="info-box">
+                        <div class="info-row">
+                            <label>Latitude:</label>
+                            <span id="lat" class="coordinate-value">40.7128</span>
+                        </div>
+                        <div class="info-row">
+                            <label>Longitude:</label>
+                            <span id="lng" class="coordinate-value">-74.006</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Second container for location -->
+                <div class="info-container">
+                    <div class="info-box">
+                        <div class="info-row">
+                            <label>City:</label>
+                            <span id="city">New York</span>
+                        </div>
+                        <div class="info-row">
+                            <label>Country:</label>
+                            <span id="country">USA</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
-        <button onclick="shareLocation()">Share Location</button>
-        <button class="minimize-button" onclick="minimizeSidebar()">◀</button>
+        <div class="action-buttons">
+            <button onclick="shareLocation()" class="share-btn">Share Location</button>
+            <button class="minimize-button" onclick="minimizeSidebar()">◀</button>
+        </div>
     </div>
     <script src="/file/geoquest/public/js/location.js"></script>
+    <script>
+    function copyCoordinates() {
+        const lat = document.getElementById('lat').textContent;
+        const lng = document.getElementById('lng').textContent;
+        const coordinates = `${lat}, ${lng}`;
+        
+        navigator.clipboard.writeText(coordinates).then(() => {
+            const btn = document.querySelector('.copy-coordinates');
+            const originalText = btn.textContent;
+            btn.textContent = '✓';
+            setTimeout(() => btn.textContent = originalText, 1000);
+        });
+    }
+    </script>
 </body>
 </html>
