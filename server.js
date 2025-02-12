@@ -6,18 +6,15 @@ const app = express();
 
 // Add CORS headers for localhost
 app.use((req, res, next) => {
-    res.header('Access-Control-Allow-Origin', 'http://localhost:3030');
+    res.header('Access-Control-Allow-Origin', '*'); // Allow all origins for now
     res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept');
     next();
 });
 
-// Serve static files from public directory
+// Serve all static files from public directory
 app.use(express.static('public'));
 
-// Serve js files from js directory
-app.use('/js', express.static(path.join(__dirname, 'js')));
-
-// API endpoint for keys - move this BEFORE the static file serving
+// API endpoint for keys
 app.get('/api/keys', (req, res) => {
     try {
         res.json({
@@ -35,15 +32,6 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'public.html'));
 });
 
-// Add 404 handler
-app.use((req, res, next) => {
-    if (req.path.includes('favicon.ico')) {
-        res.status(204).end();
-    } else {
-        res.status(404).send('Not found');
-    }
-});
-
 // Error handling
 app.use((err, req, res, next) => {
     console.error('Error:', err.stack);
@@ -51,6 +39,6 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 3030;
-app.listen(PORT, 'localhost', () => {
-    console.log(`Server running on http://localhost:${PORT}`);
+app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
 }); 
