@@ -4,18 +4,21 @@ require('dotenv').config();
 
 const app = express();
 
-// Add CORS headers for localhost
+// Define base path for the application
+const BASE_PATH = '/file/Location_detection/public';
+
+// Add CORS headers
 app.use((req, res, next) => {
-    res.header('Access-Control-Allow-Origin', '*'); // Allow all origins for now
+    res.header('Access-Control-Allow-Origin', '*');
     res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept');
     next();
 });
 
-// Serve all static files from public directory
-app.use(express.static('public'));
+// Serve static files from public directory with base path
+app.use(BASE_PATH, express.static('public'));
 
-// API endpoint for keys
-app.get('/api/keys', (req, res) => {
+// API endpoint for keys with base path
+app.get(`${BASE_PATH}/api/keys`, (req, res) => {
     try {
         res.json({
             maptilerKey: process.env.MAPTILER_KEY,
@@ -27,8 +30,8 @@ app.get('/api/keys', (req, res) => {
     }
 });
 
-// Main HTML file
-app.get('/', (req, res) => {
+// Main HTML file with base path
+app.get(BASE_PATH, (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'public.html'));
 });
 
