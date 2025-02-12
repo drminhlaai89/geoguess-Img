@@ -24,6 +24,24 @@ const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions';
 // Add cache for predictions
 const predictionCache = new Map();
 
+// Add tile layers with error handling and retries
+async function addMapTiles(url, maxRetries = 3) {
+    let retries = 0;
+    const loadTiles = async () => {
+        try {
+            map.addMapTiles(url);
+        } catch (error) {
+            console.error('Error loading map tiles:', error);
+            if (retries < maxRetries) {
+                retries++;
+                console.log(`Retrying tile load (${retries}/${maxRetries})...`);
+                setTimeout(loadTiles, 1000);
+            }
+        }
+    };
+    await loadTiles();
+}
+
 // Initialize with keys from backend
 async function init() {
     try {
@@ -58,26 +76,8 @@ function initMap() {
             minZoom: 3,
             maxZoom: 18,
             attribution: '© MapTiler © OpenStreetMap contributors',
-            disabled: false
+            disabled: false,
         });
-
-        // Add tile layers with error handling and retries
-        const addMapTiles = async (url, maxRetries = 3) => {
-            let retries = 0;
-            const loadTiles = async () => {
-                try {
-                    map.addMapTiles(url);
-                } catch (error) {
-                    console.error('Error loading map tiles:', error);
-                    if (retries < maxRetries) {
-                        retries++;
-                        console.log(`Retrying tile load (${retries}/${maxRetries})...`);
-                        setTimeout(loadTiles, 1000);
-                    }
-                }
-            };
-            await loadTiles();
-        };
 
         // Add base tile layers with proper URL format
         const streetTileUrl = `https://api.maptiler.com/maps/basic-v2/{z}/{x}/{y}.png?key=${MAPTILER_KEY}`;
@@ -116,6 +116,9 @@ function initMap() {
             }
         }
 
+        // Initialize search
+        initSearch();
+
     } catch (error) {
         console.error('Error initializing map:', error);
         document.getElementById('map').innerHTML = 'Error loading map. Please refresh the page.';
@@ -130,6 +133,12 @@ async function setMapStyle(style) {
 
         const streetTileUrl = `https://api.maptiler.com/maps/basic-v2/{z}/{x}/{y}.png?key=${MAPTILER_KEY}`;
         const satelliteTileUrl = `https://api.maptiler.com/maps/hybrid/{z}/{x}/{y}.jpg?key=${MAPTILER_KEY}`;
+
+        // Update active button state
+        const buttons = document.querySelectorAll('.style-btn');
+        buttons.forEach(btn => btn.classList.remove('active'));
+        const activeBtn = document.querySelector(`.style-btn[onclick*="${style}"]`);
+        if (activeBtn) activeBtn.classList.add('active');
 
         if (style === 'streets') {
             await addMapTiles(streetTileUrl);
@@ -932,4 +941,103 @@ document.getElementById('imageInput').addEventListener('change', async function(
             statusElement.textContent = 'Error processing image';
         }
     }
-}); 
+});
+
+// Add these functions to handle OSM search
+let searchTimeout;
+
+function initSearch() {
+    const searchInput = document.getElementById('searchInput');
+    const searchResults = document.getElementById('searchResults');
+    const searchBox = document.querySelector('.search-box');
+    const searchToggle = document.querySelector('.search-toggle');
+
+    searchToggle.addEventListener('click', () => {
+        if (searchBox.classList.contains('active')) {
+            searchBox.classList.remove('active');
+            searchResults.classList.remove('active');
+            searchInput.value = '';
+        } else {
+            searchBox.classList.add('active');
+            searchInput.focus();
+        }
+    });
+
+    searchInput.addEventListener('input', (e) => {
+        clearTimeout(searchTimeout);
+        const query = e.target.value.trim();
+        
+        if (query.length < 3) {
+            searchResults.classList.remove('active');
+            return;
+        }
+
+        searchTimeout = setTimeout(() => {
+            searchLocation(query);
+            searchBox.classList.add('active');
+        }, 300);
+    });
+
+    // Close results when clicking outside
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.search-box')) {
+            searchResults.classList.remove('active');
+            if (!searchInput.value) {
+                searchBox.classList.remove('active');
+            }
+        }
+    });
+}
+
+async function searchLocation(query) {
+    const searchResults = document.getElementById('searchResults');
+    try {
+        // Use Nominatim API with more specific parameters
+        const response = await fetch(
+            `https://nominatim.openstreetmap.org/search?` + 
+            `format=json&` +
+            `q=${encodeURIComponent(query)}&` +
+            `addressdetails=1&` +
+            `limit=5&` +
+            `featuretype=city,building,street,neighbourhood`
+        );
+        const data = await response.json();
+
+        if (data.length === 0) {
+            searchResults.innerHTML = '<div class="search-result-item"><span class="result-name">No results found</span></div>';
+            searchResults.classList.add('active');
+            return;
+        }
+
+        const resultsHTML = data.map(result => {
+            const name = result.display_name.split(',')[0];
+            const address = result.display_name.split(',').slice(1).join(',').trim();
+            return `
+                <div class="search-result-item" onclick="goToLocation(${result.lat}, ${result.lon}, '${result.display_name}')">
+                    <span class="result-name">${name}</span>
+                    <span class="result-type">${address}</span>
+                </div>
+            `;
+        }).join('');
+
+        searchResults.innerHTML = resultsHTML;
+        searchResults.classList.add('active');
+    } catch (error) {
+        console.error('Error searching location:', error);
+    }
+}
+
+function goToLocation(lat, lon, name) {
+    map.setPosition({
+        latitude: parseFloat(lat),
+        longitude: parseFloat(lon)
+    });
+    map.setZoom(16);
+    
+    // Update location info
+    updateLocationInfo(lat, lon);
+    
+    // Clear search
+    document.getElementById('searchInput').value = '';
+    document.getElementById('searchResults').classList.remove('active');
+} 

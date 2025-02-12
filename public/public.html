@@ -18,6 +18,7 @@
     </script>
     <script src="https://cdn.maptiler.com/maptiler-sdk-js/v3.0.1/maptiler-sdk.umd.min.js"></script>
     <link href="https://cdn.maptiler.com/maptiler-sdk-js/v3.0.1/maptiler-sdk.css" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
     <style>
         body { 
             margin: 0; 
@@ -45,11 +46,17 @@
             color: white;
         }
         .tilt-control {
-            margin-top: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: white;
+            font-size: 0.9em;
+            height: 20px;
         }
         .tilt-control input[type="range"] {
-            background: #444;
-            border: none;
+            width: 100px;
+            margin: 0;
+            vertical-align: middle;
         }
         button {
             padding: 8px 16px;
@@ -68,7 +75,7 @@
             right: 0;
             top: 0;
             bottom: 0;
-            width: 480px;
+            width: 360px;
             background: rgba(26, 26, 26, 0.95);
             color: white;
             padding: 10px;
@@ -287,14 +294,15 @@
 
         .info-containers-row {
             display: flex;
-            gap: 8px;
+            gap: 6px;
             margin: 6px 0;
         }
 
         .info-container {
             position: relative;
             background: rgba(20, 20, 20, 0.95);
-            padding: 12px;
+            padding: 10px;
+            padding-right: 32px;
             border-radius: 4px;
             flex: 1;
         }
@@ -358,18 +366,239 @@
         .share-btn:hover {
             background: #555;
         }
+
+        /* Map style controls */
+        .map-style-controls {
+            position: absolute;
+            bottom: 20px;
+            right: 370px;
+            display: flex;
+            gap: 8px;
+            transition: right 0.3s ease;
+            z-index: 1001;
+        }
+
+        .map-style-controls.sidebar-closed {
+            right: 10px;
+        }
+
+        .style-btn {
+            padding: 8px 16px;
+            background: rgba(26, 26, 26, 0.9);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9em;
+        }
+
+        .style-btn:hover {
+            background: rgba(40, 40, 40, 0.9);
+        }
+
+        .style-btn.active {
+            background: rgba(60, 60, 60, 0.9);
+        }
+
+        /* Update map margin when sidebar is open */
+        #map.sidebar-open {
+            margin-right: 360px;
+        }
+
+        /* Update controls to match map style buttons */
+        .left-controls {
+            position: absolute;
+            top: 20px;
+            left: 10px;
+            display: flex;
+            gap: 8px;
+            z-index: 1001;
+        }
+
+        .control-box {
+            background: rgba(26, 26, 26, 0.9);
+            padding: 8px 16px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .control-box:hover {
+            background: rgba(40, 40, 40, 0.9);
+        }
+
+        .control-box button {
+            background: transparent;
+            color: white;
+            border: none;
+            padding: 0;
+            margin: 0;
+            font-size: 0.9em;
+            cursor: pointer;
+        }
+
+        .control-box button {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .control-box .bi {
+            font-size: 1.1em;
+        }
+
+        .bi-toggle-on, .bi-toggle-off {
+            font-size: 1.2em;
+        }
+
+        /* Add search bar styles */
+        .search-controls {
+            position: absolute;
+            top: 20px;
+            right: 370px;
+            transition: right 0.3s ease;
+            z-index: 1001;
+        }
+
+        .search-controls.sidebar-closed {
+            right: 10px;
+        }
+
+        .search-box {
+            position: relative;
+            background: rgba(26, 26, 26, 0.9);
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            padding: 4px 8px;
+            min-width: 240px;
+        }
+
+        .search-box input {
+            background: transparent;
+            border: none;
+            color: white;
+            font-size: 0.9em;
+            width: 100%;
+            outline: none;
+            padding: 4px;
+        }
+
+        .search-box input::placeholder {
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .search-toggle {
+            background: transparent;
+            border: none;
+            color: rgba(255, 255, 255, 0.6);
+            padding: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+        }
+
+        .search-toggle:hover {
+            color: white;
+        }
+
+        .search-results {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            margin-top: 4px;
+            background: rgba(26, 26, 26, 0.95);
+            border-radius: 4px;
+            max-height: 300px;
+            overflow-y: auto;
+            display: none;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+        }
+
+        .search-results.active {
+            display: block;
+        }
+
+        .search-result-item {
+            padding: 8px 12px;
+            cursor: pointer;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .search-result-item:last-child {
+            border-bottom: none;
+        }
+
+        .search-result-item:hover {
+            background: rgba(40, 40, 40, 0.9);
+        }
+
+        .search-result-item .result-name {
+            color: white;
+            display: block;
+        }
+
+        .search-result-item .result-type {
+            font-size: 0.8em;
+            color: rgba(255, 255, 255, 0.6);
+            display: block;
+            margin-top: 2px;
+        }
+
+        /* Custom scrollbar for search results */
+        .search-results::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .search-results::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.1);
+            border-radius: 4px;
+        }
+
+        .search-results::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+        }
+
+        .search-results::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
     </style>
 </head>
 <body>
     <div id="map"></div>
-    <div class="controls">
-        <div class="tilt-control">
-            <label for="tilt">Tilt: </label>
-            <input type="range" id="tilt" min="0" max="45" value="30" onchange="changeTilt(this.value)">
-            <div class="image-upload">
-                <input type="file" id="imageInput" accept="image/*" style="display: none;">
-                <button onclick="document.getElementById('imageInput').click()">Upload Image</button>
+    <div class="left-controls">
+        <div class="control-box">
+            <button onclick="minimizeSidebar()">
+                <i class="bi bi-toggle-on" id="sidebarToggleIcon"></i>
+                Panel
+            </button>
+        </div>
+        
+        <div class="control-box">
+            <div class="tilt-control">
+                <label for="tilt">Tilt:</label>
+                <input type="range" id="tilt" min="0" max="45" value="30" onchange="changeTilt(this.value)">
             </div>
+        </div>
+
+        <div class="control-box">
+            <input type="file" id="imageInput" accept="image/*" style="display: none;">
+            <button onclick="document.getElementById('imageInput').click()">
+                <i class="bi bi-image-fill"></i>
+                Upload
+            </button>
+        </div>
+    </div>
+    <div class="search-controls">
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="Search location..." autocomplete="off">
+            <button class="search-toggle">
+                <i class="bi bi-search" id="searchIcon"></i>
+            </button>
+            <div id="searchResults" class="search-results"></div>
         </div>
     </div>
     <div class="sidebar">
@@ -412,8 +641,11 @@
         </div>
         <div class="action-buttons">
             <button onclick="shareLocation()" class="share-btn">Share Location</button>
-            <button class="minimize-button" onclick="minimizeSidebar()">◀</button>
         </div>
+    </div>
+    <div class="map-style-controls">
+        <button class="style-btn active" onclick="setMapStyle('streets')">Street View</button>
+        <button class="style-btn" onclick="setMapStyle('satellite')">Satellite View</button>
     </div>
     <script src="/file/geoquest/public/js/location.js"></script>
     <script>
@@ -428,6 +660,25 @@
             btn.textContent = '✓';
             setTimeout(() => btn.textContent = originalText, 1000);
         });
+    }
+
+    function minimizeSidebar() {
+        const sidebar = document.querySelector('.sidebar');
+        const mapStyleControls = document.querySelector('.map-style-controls');
+        const searchControls = document.querySelector('.search-controls');
+        const toggleIcon = document.getElementById('sidebarToggleIcon');
+        
+        if (sidebar.classList.contains('minimized')) {
+            sidebar.classList.remove('minimized');
+            mapStyleControls.classList.remove('sidebar-closed');
+            searchControls.classList.remove('sidebar-closed');
+            toggleIcon.classList.replace('bi-toggle-off', 'bi-toggle-on');
+        } else {
+            sidebar.classList.add('minimized');
+            mapStyleControls.classList.add('sidebar-closed');
+            searchControls.classList.add('sidebar-closed');
+            toggleIcon.classList.replace('bi-toggle-on', 'bi-toggle-off');
+        }
     }
     </script>
 </body>
