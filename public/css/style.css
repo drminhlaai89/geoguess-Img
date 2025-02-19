@@ -1,0 +1,534 @@
+/* Base styles */
+body {
+    margin: 0;
+    padding: 0;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+    font-family: sans-serif;
+  }
+  
+  #map {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100%;
+    background: #000;
+  }
+  
+  /* Left controls – now contain Upload and Search (order: Upload then Search) */
+  .left-controls {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 1001;
+    display: flex;
+    gap: 8px;
+  }
+  
+  .control-box {
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+  }
+  
+  button {
+    padding: 8px 16px;
+    margin-right: 10px;
+    border-radius: 4px;
+    border: none;
+    background: white;
+    cursor: pointer;
+  }
+  
+  /* Update the search box styling in left-controls */
+.left-controls .search-box {
+    background:white ;
+    border-radius: 20px;  /* Oval shape */
+    display: flex;
+    align-items: center;
+    padding: 4px 12px;
+    width: 315px;       /* Wider search bar */
+    height: 20px;         /* Smaller height */
+  }
+  
+  .left-controls .search-box input {
+    background: transparent;
+    border: none;
+    color: black;
+    font-size: 0.9em;
+    width: 100%;
+    outline: none;
+    padding: 4px;
+  }
+  
+  .left-controls .search-box input::placeholder {
+    color: #333;  /* Semi-black placeholder */
+  }
+
+  .left-controls .search-toggle {
+    background: none;
+    border: none;
+    padding: 4px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+  }
+  
+  .left-controls .search-toggle img {
+    width: 25px;
+    height: 25px;
+  }
+  
+  
+  .left-controls .search-toggle:hover {
+    color: white;
+  }
+  
+  .left-controls .search-results {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    margin-top: 4px;
+    background: rgba(26,26,26,0.95);
+    border-radius: 4px;
+    max-height: 300px;
+    overflow-y: auto;
+    display: none;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+  }
+  
+  .left-controls .search-results.active {
+    display: block;
+  }
+  
+  .left-controls .search-result-item {
+    padding: 8px 12px;
+    cursor: pointer;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+  
+  .left-controls .search-result-item:last-child {
+    border-bottom: none;
+  }
+  
+  .left-controls .search-result-item:hover {
+    background: rgba(40,40,40,0.9);
+  }
+  
+  .left-controls .search-result-item .result-name {
+    color: white;
+    display: block;
+  }
+  
+  .left-controls .search-result-item .result-type {
+    font-size: 0.8em;
+    color: rgba(255,255,255,0.6);
+    display: block;
+    margin-top: 2px;
+  }
+
+  .left-controls .search-toggle {
+    background: none;
+    border: none;
+    padding: 4px; /* Adjust as needed */
+  }
+  
+  /* Image preview & upload status */
+  #imagePreview img {
+    max-width: 100%;
+    margin-top: 10px;
+    border-radius: 4px;
+    border: 1px solid #444;
+  }
+  
+  #uploadStatus {
+    color: #44b8e1;
+    margin-top: 5px;
+    font-size: 14px;
+    margin-bottom: 4px;
+    text-align: center;
+    font-size: 0.9em;
+    font-weight: bold;
+  }
+  
+  /* Marker styles (unchanged) */
+  .map-marker {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    z-index: 1000;
+    pointer-events: none;
+  }
+  
+  .marker-dot {
+    width: 12px;
+    height: 12px;
+    background: #ff0000;
+    border: 2px solid white;
+    border-radius: 50%;
+    box-shadow: 0 0 4px rgba(0, 0, 0, 0.5);
+  }
+  
+  .marker-pulse {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 24px;
+    height: 24px;
+    background: rgba(255, 0, 0, 0.2);
+    border-radius: 50%;
+    animation: pulse 1.5s infinite;
+  }
+  
+  @keyframes pulse {
+    0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    100% { transform: translate(-50%, -50%) scale(2); opacity: 0; }
+  }
+  
+  /* Location details styling */
+  /* Remove old info container background and styling */
+  .info-containers-row {
+    display: flex;
+    gap: 2px;  /* Reduced gap */
+    margin: 6px 0;
+  }
+  
+  .info-container {
+    background: none !important;
+    padding: 10px 8px; /* Reduced right padding */
+    border-radius: 4px;
+    flex: 1;
+  }
+  
+  .info-box {
+    background: none !important;
+    padding: 0;
+    margin: 0;
+  }
+  
+  .info-row {
+    background: none !important;
+    display: flex;
+    flex-direction: column;
+    padding: 5px 0;
+    font-weight: bold;
+    color: #333;
+  }
+  
+  .info-row label {
+    color: #333;
+    font-size: 0.9em;
+    margin-bottom: 6px;
+    font-weight: bold;
+  }
+  
+  .info-row span {
+    color: #333;
+    font-size: 0.95em;
+    padding-left: 4px;
+    font-weight: bold;
+  }
+  
+  .copy-coordinates:hover {
+    opacity: 1;
+  }
+  
+  .action-buttons {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+  }
+  
+  .share-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #44b8e1;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.9em;
+    margin-left: 8px;
+  }
+  
+  .share-btn span {
+    /* This span holds the button text */
+    flex: 1;
+    text-align: left;
+  }
+  
+  .share-btn img {
+    width: 16px;
+    height: 16px;
+    margin-left: 8px;
+  }
+
+  .upload-btn {
+    display: inline-flex;
+    align-items: center;
+    font-size: 1.2em;  /* Bigger text */
+    background: white;
+    color: black;
+    padding: 8px 16px;
+    border-radius: 4px;
+    border: none;
+    cursor: pointer;
+  }
+  
+  .upload-btn:hover {
+    background: #44b8e1;
+  }
+  
+  .upload-btn img {
+    margin-left: 8px;  /* Space between text and icon */
+    width: 24px;
+    height: 24px;
+  }
+  
+  
+  /* Map style controls – moved up so attribution is visible */
+  .map-style-controls {
+    position: absolute;
+    bottom: 30px;
+    right: 1px;
+    display: flex;
+    gap: 5px;
+    z-index: 1001;
+    width: 220px;
+  }
+  
+  .style-btn {
+    padding: 8px 16px;
+    background: #44b8e1;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.9em;
+    flex: 1;
+  }
+  
+  .style-btn:hover {
+    background: rgba(40,40,40,0.9);
+  }
+  
+  .style-btn.active {
+    background: #44b8e1;
+  }
+  
+  /* SIDEBARS CONTAINER & PANELS */
+  .sidebars-container {
+    position: fixed;
+    left: 10px;
+    top: 80px;
+    width: 480px;
+    z-index: 1000;
+  }
+  
+  .sidebar {
+    background: white !important;
+    color: black;
+    padding: 10px;
+    box-sizing: border-box;
+    margin-bottom: 20px;
+    border-radius: 4px;
+  }
+  
+  .sidebar-location {
+    width: 480px;
+  }
+  
+  .location-details-container {
+    display: flex;
+    gap: 10px;
+  }
+  
+  .location-info-col {
+    /* Reduce fixed width from 200px to 150px */
+    flex: 0 0 150px;
+  }
+  
+  .image-preview-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  
+  .sidebar-prediction {
+    width: 480px;
+  }
+
+  #uploadImageText {
+    margin-top: 20px; /* Adjust this value so that the text aligns with "Longitude:" */
+    font-weight: bold;
+    color: #333;
+  }
+  
+  .sidebar-prediction .sidebar-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #444;
+    padding-bottom: 5px;
+    margin-bottom: 10px;
+    padding-top: 20px; /* Moved header down a bit */
+  }
+  
+  .sidebar-prediction .sidebar-header h3 {
+    margin: 0;
+    font-size: 1.1em;
+  }
+  
+  /* Panel close button now with white background and same size as panel open button */
+  .panel-close-btn {
+    background: white;
+    color: black;
+    border: none;
+    cursor: pointer;
+    font-size: 0.9em;
+    padding: 4px;
+    border-radius: 4px;
+    margin-left: auto;
+  }
+  
+  .panel-close-btn img {
+    width: 16px;
+    height: 16px;
+  }
+  
+  /* Panel open button positioned in the area where the prediction panel appears */
+  .panel-open-btn {
+    text-align: left;
+    margin-top: 10px;
+  }
+  
+  .panel-open-btn button {
+    background: white;
+    border: none;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 4px;
+  }
+  
+  .panel-open-btn img {
+    width: 16px;
+    height: 16px;
+  }
+  
+  /* New Tilt control container positioned at bottom left – matching width of map style controls */
+  .tilt-controls-bottom {
+    position: absolute;
+    bottom: 90px;
+    right: 15px;
+    background: rgba(26, 26, 26, 0.9);
+    padding: 4px 8px;
+    width: 190px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.tilt-controls-bottom label {
+    color: white;
+    font-size: 0.9em;
+    flex-shrink: 0;    /* Prevent label from shrinking */
+}
+
+.tilt-controls-bottom input[type="range"] {
+    flex: 1;           /* Take up remaining space */
+    margin: 0;         /* Remove margins */
+}
+  
+  /* Popup Modal Styles – increased width */
+  .popup {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+  }
+  
+  .popup-content {
+    background: #1a1a1a;
+    padding: 20px;
+    border-radius: 8px;
+    color: white;
+    max-width: 600px;
+    text-align: center;
+    box-sizing: border-box;
+  }
+  
+  .popup-content h2 {
+    margin-top: 0;
+  }
+  
+  .popup-content p {
+    line-height: 1.5;
+    margin: 10px 0;
+  }
+  
+  .popup-content button {
+    background: #44b8e1;
+    margin-top: 20px;
+    padding: 10px 20px;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  
+  
+  /* Mobile adjustments */
+  @media (max-width: 768px) {
+    .sidebars-container {
+      width: 100%;
+      left: 0;
+    }
+  }
+  
+
+  #lat, #lng, #city, #country {
+    border: 0.5px solid #ccc;
+    padding: 4px;
+    min-width: 100px;
+    display: inline-block;
+  }
+
+  /* Progress box styling for uploadStatus */
+  .progress-bar-container {
+    width: 180px;
+    height: 10px;
+    background: #ddd;
+    border-radius: 20px;
+    overflow: hidden;
+    margin: 0 auto;
+  }
+  
+  /* Progress bar fill */
+  .progress-bar {
+    width: 0%;
+    height: 100%;
+    background: #44b8e1;
+    border-radius: 20px;
+    transition: width 0.2s ease;
+  }
+  .status-message {
+    font-size: 0.9em;
+    font-weight: bold;
+    color: #333;
+    margin-bottom: 4px;
+  }
+  .hidden {
+    display: none !important;
+  }
+  

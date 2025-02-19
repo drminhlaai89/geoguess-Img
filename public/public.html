@@ -1,685 +1,156 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Location Map</title>
-    <!-- Load ExifReader before other scripts -->
-    <script src="https://unpkg.com/exifreader@latest/dist/exif-reader.js"></script>
-    <link href="https://cdn.osmbuildings.org/4.1.1/OSMBuildings.css" rel="stylesheet">
-    <script src="https://cdn.osmbuildings.org/4.1.1/OSMBuildings.js"></script>
-    <!-- Add TensorFlow.js back -->
-    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest"></script>
-    <script>
-        // Ensure TensorFlow.js is ready
-        tf.ready().then(() => {
-            console.log('TensorFlow.js is ready');
-        });
-    </script>
-    <script src="https://cdn.maptiler.com/maptiler-sdk-js/v3.0.1/maptiler-sdk.umd.min.js"></script>
-    <link href="https://cdn.maptiler.com/maptiler-sdk-js/v3.0.1/maptiler-sdk.css" rel="stylesheet" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
-    <style>
-        body { 
-            margin: 0; 
-            padding: 0; 
-            height: 100vh;
-            width: 100vw;
-            overflow: hidden;
-        }
-        #map { 
-            position: absolute; 
-            top: 0; 
-            bottom: 0; 
-            width: 100%; 
-            height: 100%;
-            background: #000;
-        }
-        .controls {
-            position: absolute;
-            top: 10px;
-            left: 10px;
-            z-index: 1000;
-            background: rgba(26, 26, 26, 0.9);
-            padding: 15px;
-            border-radius: 4px;
-            color: white;
-        }
-        .tilt-control {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            color: white;
-            font-size: 0.9em;
-            height: 20px;
-        }
-        .tilt-control input[type="range"] {
-            width: 100px;
-            margin: 0;
-            vertical-align: middle;
-        }
-        button {
-            padding: 8px 16px;
-            margin-right: 10px;
-            border-radius: 4px;
-            border: none;
-            background: #444;
-            color: white;
-            cursor: pointer;
-        }
-        button:hover {
-            background: #555;
-        }
-        .sidebar {
-            position: absolute;
-            right: 0;
-            top: 0;
-            bottom: 0;
-            width: 360px;
-            background: rgba(26, 26, 26, 0.95);
-            color: white;
-            padding: 10px;
-            box-sizing: border-box;
-            z-index: 1000;
-            transition: transform 0.3s ease;
-        }
-        
-        .sidebar.collapsed .location-info {
-            display: none;
-        }
-        
-        .sidebar.minimized {
-            transform: translateX(100%); /* Hide completely */
-        }
-        
-        .minimize-button {
-            position: absolute;
-            left: -30px; /* Move button outside sidebar */
-            top: 50%;
-            transform: translateY(-50%);
-            padding: 8px;
-            background: rgba(26, 26, 26, 0.9);
-            border: none;
-            color: white;
-            cursor: pointer;
-            border-radius: 4px 0 0 4px;
-            width: 30px;
-            text-align: center;
-        }
-        
-        .sidebar.minimized .minimize-button {
-            transform: translateY(-50%) rotate(180deg);
-        }
-        
-        /* Mobile Styles */
-        @media (max-width: 768px) {
-            .sidebar {
-                width: 100%;
-                height: 60%;
-                top: auto;
-                bottom: 0;
-                transform: translateY(calc(100% - 40px));
-            }
-            
-            .sidebar.expanded {
-                transform: translateY(0);
-            }
-            
-            .sidebar-toggle {
-                display: block;
-                width: 100%;
-                padding: 10px;
-                background: #1a1a1a;
-                color: white;
-                border: none;
-                cursor: pointer;
-                position: absolute;
-                top: 0;
-            }
-            
-            .location-info {
-                margin-top: 40px;
-            }
-        }
-        
-        /* Add these styles to your existing CSS */
-        .image-upload {
-            margin-top: 20px;
-        }
-        
-        #imagePreview img {
-            max-width: 200px;
-            margin-top: 10px;
-            border-radius: 4px;
-            border: 1px solid #444;
-        }
-        
-        #uploadStatus {
-            color: #ff4444;
-            margin-top: 5px;
-            font-size: 14px;
-        }
-        
-        .custom-marker {
-            position: absolute;
-            transform: translate(-50%, -100%);
-            z-index: 1000;
-            pointer-events: none;
-        }
-        
-        .marker-pin {
-            width: 30px;
-            height: 30px;
-            background-color: #ff0000;
-            border: 2px solid white;
-            border-radius: 50%;
-            box-shadow: 0 0 4px rgba(0,0,0,0.5);
-        }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Location Map</title>
+  <!-- Load ExifReader before other scripts -->
+  <script src="https://unpkg.com/exifreader@latest/dist/exif-reader.js"></script>
+  <link href="https://cdn.osmbuildings.org/4.1.1/OSMBuildings.css" rel="stylesheet" />
+  <script src="https://cdn.osmbuildings.org/4.1.1/OSMBuildings.js"></script>
+  <!-- Add TensorFlow.js back -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest"></script>
+  <script>
+    // Ensure TensorFlow.js is ready
+    tf.ready().then(() => {
+      console.log('TensorFlow.js is ready');
+    });
+  </script>
+  <script src="https://cdn.maptiler.com/maptiler-sdk-js/v3.0.1/maptiler-sdk.umd.min.js"></script>
+  <link href="https://cdn.maptiler.com/maptiler-sdk-js/v3.0.1/maptiler-sdk.css" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" />
 
-        .map-marker {
-            position: absolute;
-            transform: translate(-50%, -50%);
-            z-index: 1000;
-            pointer-events: none;
-        }
-
-        .marker-dot {
-            width: 12px;
-            height: 12px;
-            background: #ff0000;
-            border: 2px solid white;
-            border-radius: 50%;
-            box-shadow: 0 0 4px rgba(0,0,0,0.5);
-        }
-
-        .marker-pulse {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            width: 24px;
-            height: 24px;
-            background: rgba(255,0,0,0.2);
-            border-radius: 50%;
-            animation: pulse 1.5s infinite;
-        }
-
-        @keyframes pulse {
-            0% {
-                transform: translate(-50%, -50%) scale(1);
-                opacity: 1;
-            }
-            100% {
-                transform: translate(-50%, -50%) scale(2);
-                opacity: 0;
-            }
-        }
-        
-        .location-option {
-            margin: 10px 0;
-            padding: 10px;
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: 4px;
-        }
-        
-        .location-option button {
-            margin-top: 5px;
-            width: 100%;
-            padding: 5px;
-        }
-        
-        .location-option p {
-            margin: 5px 0;
-        }
-        
-        .style-toggle {
-            margin-top: 10px;
-            width: 100%;
-            padding: 8px;
-            background: #444;
-            color: white;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-        }
-        
-        .style-toggle:hover {
-            background: #555;
-        }
-
-        .coordinates-section {
-            background: rgba(40, 40, 40, 0.9);
-            padding: 15px;
-            border-radius: 8px;
-            margin-bottom: 15px;
-        }
-
-        .coordinate {
-            display: flex;
-            align-items: center;
-            margin: 5px 0;
-            padding: 8px;
-            background: rgba(60, 60, 60, 0.5);
-            border-radius: 4px;
-        }
-
-        .coordinate label {
-            width: 80px;
-            color: #aaa;
-        }
-
-        .coordinate-value {
-            flex: 1;
-            font-family: monospace;
-            font-size: 0.95em;
-            color: #fff;
-        }
-
-        .copy-coordinates {
-            position: absolute;
-            top: 8px;
-            right: 8px;
-            padding: 4px 8px;
-            background: transparent;
-            border: none;
-            cursor: pointer;
-            opacity: 0.6;
-            font-size: 0.85em;
-            color: #fff;
-        }
-
-        .copy-coordinates:hover {
-            opacity: 1;
-        }
-
-        .info-containers-row {
-            display: flex;
-            gap: 6px;
-            margin: 6px 0;
-        }
-
-        .info-container {
-            position: relative;
-            background: rgba(20, 20, 20, 0.95);
-            padding: 10px;
-            padding-right: 32px;
-            border-radius: 4px;
-            flex: 1;
-        }
-
-        .info-box {
-            background: transparent;
-            padding: 0;
-            margin: 0;
-        }
-
-        .info-row {
-            display: flex;
-            flex-direction: column;
-            padding: 8px 0;
-
-        }
-
-        .info-row:last-child {
-            border-bottom: none;
-        }
-
-        .info-row label {
-            color: #666;
-            font-size: 0.9em;
-            margin-bottom: 6px;
-        }
-
-        .info-row span {
-            color: #fff;
-            font-size: 0.95em;
-            padding-left: 4px;
-        }
-
-        .value-container {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-        }
-
-        .action-buttons {
-            margin-top: auto;
-            padding-top: 8px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .share-btn {
-            flex: 1;
-            margin-right: 8px;
-            padding: 8px;
-            background: #333;
-            color: white;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            transition: background 0.2s;
-            font-size: 0.9em;
-        }
-
-        .share-btn:hover {
-            background: #555;
-        }
-
-        /* Map style controls */
-        .map-style-controls {
-            position: absolute;
-            bottom: 20px;
-            right: 370px;
-            display: flex;
-            gap: 8px;
-            transition: right 0.3s ease;
-            z-index: 1001;
-        }
-
-        .map-style-controls.sidebar-closed {
-            right: 10px;
-        }
-
-        .style-btn {
-            padding: 8px 16px;
-            background: rgba(26, 26, 26, 0.9);
-            color: white;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 0.9em;
-        }
-
-        .style-btn:hover {
-            background: rgba(40, 40, 40, 0.9);
-        }
-
-        .style-btn.active {
-            background: rgba(60, 60, 60, 0.9);
-        }
-
-        /* Update map margin when sidebar is open */
-        #map.sidebar-open {
-            margin-right: 360px;
-        }
-
-        /* Update controls to match map style buttons */
-        .left-controls {
-            position: absolute;
-            top: 20px;
-            left: 10px;
-            display: flex;
-            gap: 8px;
-            z-index: 1001;
-        }
-
-        .control-box {
-            background: rgba(26, 26, 26, 0.9);
-            padding: 8px 16px;
-            border-radius: 4px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .control-box:hover {
-            background: rgba(40, 40, 40, 0.9);
-        }
-
-        .control-box button {
-            background: transparent;
-            color: white;
-            border: none;
-            padding: 0;
-            margin: 0;
-            font-size: 0.9em;
-            cursor: pointer;
-        }
-
-        .control-box button {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .control-box .bi {
-            font-size: 1.1em;
-        }
-
-        .bi-toggle-on, .bi-toggle-off {
-            font-size: 1.2em;
-        }
-
-        /* Add search bar styles */
-        .search-controls {
-            position: absolute;
-            top: 20px;
-            right: 370px;
-            transition: right 0.3s ease;
-            z-index: 1001;
-        }
-
-        .search-controls.sidebar-closed {
-            right: 10px;
-        }
-
-        .search-box {
-            position: relative;
-            background: rgba(26, 26, 26, 0.9);
-            border-radius: 4px;
-            display: flex;
-            align-items: center;
-            padding: 4px 8px;
-            min-width: 240px;
-        }
-
-        .search-box input {
-            background: transparent;
-            border: none;
-            color: white;
-            font-size: 0.9em;
-            width: 100%;
-            outline: none;
-            padding: 4px;
-        }
-
-        .search-box input::placeholder {
-            color: rgba(255, 255, 255, 0.6);
-        }
-
-        .search-toggle {
-            background: transparent;
-            border: none;
-            color: rgba(255, 255, 255, 0.6);
-            padding: 4px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-        }
-
-        .search-toggle:hover {
-            color: white;
-        }
-
-        .search-results {
-            position: absolute;
-            top: 100%;
-            left: 0;
-            right: 0;
-            margin-top: 4px;
-            background: rgba(26, 26, 26, 0.95);
-            border-radius: 4px;
-            max-height: 300px;
-            overflow-y: auto;
-            display: none;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
-        }
-
-        .search-results.active {
-            display: block;
-        }
-
-        .search-result-item {
-            padding: 8px 12px;
-            cursor: pointer;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-        }
-
-        .search-result-item:last-child {
-            border-bottom: none;
-        }
-
-        .search-result-item:hover {
-            background: rgba(40, 40, 40, 0.9);
-        }
-
-        .search-result-item .result-name {
-            color: white;
-            display: block;
-        }
-
-        .search-result-item .result-type {
-            font-size: 0.8em;
-            color: rgba(255, 255, 255, 0.6);
-            display: block;
-            margin-top: 2px;
-        }
-
-        /* Custom scrollbar for search results */
-        .search-results::-webkit-scrollbar {
-            width: 8px;
-        }
-
-        .search-results::-webkit-scrollbar-track {
-            background: rgba(0, 0, 0, 0.1);
-            border-radius: 4px;
-        }
-
-        .search-results::-webkit-scrollbar-thumb {
-            background: rgba(255, 255, 255, 0.2);
-            border-radius: 4px;
-        }
-
-        .search-results::-webkit-scrollbar-thumb:hover {
-            background: rgba(255, 255, 255, 0.3);
-        }
-    </style>
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-    <div id="map"></div>
-    <div class="left-controls">
-        <div class="control-box">
-            <button onclick="minimizeSidebar()">
-                <i class="bi bi-toggle-on" id="sidebarToggleIcon"></i>
-                Panel
-            </button>
-        </div>
-        
-        <div class="control-box">
-            <div class="tilt-control">
-                <label for="tilt">Tilt:</label>
-                <input type="range" id="tilt" min="0" max="45" value="30" onchange="changeTilt(this.value)">
-            </div>
-        </div>
+  <div id="map"></div>
 
-        <div class="control-box">
-            <input type="file" id="imageInput" accept="image/*" style="display: none;">
-            <button onclick="document.getElementById('imageInput').click()">
-                <i class="bi bi-image-fill"></i>
-                Upload
-            </button>
-        </div>
+  <!-- Left controls: Upload and Search -->
+  <div class="left-controls">
+    <div class="control-box">
+      <input type="file" id="imageInput" accept="image/*" style="display: none;" />
+      <button class="upload-btn" onclick="document.getElementById('imageInput').click()">
+        Upload <img src="img/image-icon.png">
+      </button>
     </div>
-    <div class="search-controls">
-        <div class="search-box">
-            <input type="text" id="searchInput" placeholder="Search location..." autocomplete="off">
-            <button class="search-toggle">
-                <i class="bi bi-search" id="searchIcon"></i>
-            </button>
-            <div id="searchResults" class="search-results"></div>
-        </div>
+    <div class="control-box">
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Search location..." autocomplete="off" />
+        <button class="search-toggle">
+          <img src="img/search-icon.png" alt="">
+        </button>
+        <div id="searchResults" class="search-results"></div>
+      </div>
     </div>
-    <div class="sidebar">
-        <button class="sidebar-toggle" onclick="toggleSidebar()">▼ Location Details</button>
-        <div class="location-info">
-            <div id="imagePreview" class="preview-section"></div>
-            <p id="uploadStatus" style="color: #ff4444;"></p>
+  </div>
 
-            <!-- Container for side-by-side boxes -->
-            <div class="info-containers-row">
-                <!-- First container for coordinates -->
-                <div class="info-container">
-                    <button class="copy-coordinates" onclick="copyCoordinates()">📋</button>
-                    <div class="info-box">
-                        <div class="info-row">
-                            <label>Latitude:</label>
-                            <span id="lat" class="coordinate-value">40.7128</span>
-                        </div>
-                        <div class="info-row">
-                            <label>Longitude:</label>
-                            <span id="lng" class="coordinate-value">-74.006</span>
-                        </div>
-                    </div>
+  <!-- Sidebars container with two panels -->
+  <div class="sidebars-container">
+    <!-- Top sidebar: location details with 2-column layout -->
+    <div class="sidebar sidebar-location">
+      <div class="location-details-container">
+        <!-- Left column: location information -->
+        <div class="location-info-col">
+          
+          <div class="info-containers-row">
+            <div class="info-container">
+              
+              <div class="info-box">
+                <div class="info-row">
+                  <label>Latitude: </label>
+                  <span id="lat" class="coordinate-value">40.7128</span>
                 </div>
-
-                <!-- Second container for location -->
-                <div class="info-container">
-                    <div class="info-box">
-                        <div class="info-row">
-                            <label>City:</label>
-                            <span id="city">New York</span>
-                        </div>
-                        <div class="info-row">
-                            <label>Country:</label>
-                            <span id="country">USA</span>
-                        </div>
-                    </div>
+                <div class="info-row">
+                  <label>City:</label>
+                  <span id="city">New York</span>
                 </div>
+                <div class="info-row">
+                  <label>Country:</label>
+                  <span id="country">USA</span>
+                </div>
+              </div>
             </div>
+            <div class="info-container">
+              <div class="info-box">
+                <div class="info-row">
+                  <label>Longitude:</label>
+                  <span id="lng" class="coordinate-value">-74.006</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="action-buttons">
+            <button onclick="shareLocation()" class="share-btn">Share<img src="img/share-icon.png""></button>
+            <button class="copy-coordinates" onclick="copyCoordinates()">📋</button>
+          </div>
         </div>
-        <div class="action-buttons">
-            <button onclick="shareLocation()" class="share-btn">Share Location</button>
+        <!-- Right column: image preview -->
+        <div class="image-preview-col">
+          <div id="uploadImageText">Your Uploaded image:</div>
+          <div id="imagePreview" class="preview-section"></div>
+          <!-- if using progress container, include it here as well -->
+          <div id="uploadStatus" class="upload-status hidden">Loading: 0%</div>
+          <div id="progressBarContainer" class="progress-bar-container hidden">
+            <div id="progressBar" class="progress-bar"></div>
+          </div>
         </div>
-    </div>
-    <div class="map-style-controls">
-        <button class="style-btn active" onclick="setMapStyle('streets')">Street View</button>
-        <button class="style-btn" onclick="setMapStyle('satellite')">Satellite View</button>
-    </div>
-    <script src="/file/geoquest/public/js/location.js"></script>
-    <script>
-    function copyCoordinates() {
-        const lat = document.getElementById('lat').textContent;
-        const lng = document.getElementById('lng').textContent;
-        const coordinates = `${lat}, ${lng}`;
         
-        navigator.clipboard.writeText(coordinates).then(() => {
-            const btn = document.querySelector('.copy-coordinates');
-            const originalText = btn.textContent;
-            btn.textContent = '✓';
-            setTimeout(() => btn.textContent = originalText, 1000);
-        });
-    }
+      </div>
+    </div>
+    <!-- Panel open button positioned in the area where the prediction panel appears -->
+    <div id="panelOpenButton" class="panel-open-btn">
+      <button onclick="openPredictionPanel()">
+        <img src="img/menu-icon.png" alt="Panel Icon">
+      </button>
+    </div>
+    <!-- Bottom sidebar: prediction analysis (initially hidden) -->
+    <div class="sidebar sidebar-prediction hidden">
+      <div class="sidebar-header">
+        <!-- Close button moved to right with white background -->
+        <button class="panel-close-btn" onclick="closePredictionPanel()">
+          <img src="img/close-icon.png">
+        </button>
+      </div>
+      <!-- The inner container is where location.js appends prediction analysis -->
+      <div class="location-info">
+        <!-- No placeholder text -->
+      </div>
+    </div>
+  </div>
 
-    function minimizeSidebar() {
-        const sidebar = document.querySelector('.sidebar');
-        const mapStyleControls = document.querySelector('.map-style-controls');
-        const searchControls = document.querySelector('.search-controls');
-        const toggleIcon = document.getElementById('sidebarToggleIcon');
-        
-        if (sidebar.classList.contains('minimized')) {
-            sidebar.classList.remove('minimized');
-            mapStyleControls.classList.remove('sidebar-closed');
-            searchControls.classList.remove('sidebar-closed');
-            toggleIcon.classList.replace('bi-toggle-off', 'bi-toggle-on');
-        } else {
-            sidebar.classList.add('minimized');
-            mapStyleControls.classList.add('sidebar-closed');
-            searchControls.classList.add('sidebar-closed');
-            toggleIcon.classList.replace('bi-toggle-on', 'bi-toggle-off');
-        }
-    }
-    </script>
+  <!-- New Tilt control container positioned at bottom left, matching width of map style controls -->
+  <div class="tilt-controls-bottom">
+    <label for="tilt">Tilt:</label>
+    <input type="range" id="tilt" min="0" max="45" value="30" onchange="changeTilt(this.value)" />
+  </div>
+
+  <div class="map-style-controls">
+    <button class="style-btn active" onclick="setMapStyle('streets')">Street View</button>
+    <button class="style-btn" onclick="setMapStyle('satellite')">Satellite View</button>
+  </div>
+
+  <!-- Popup Modal -->
+  <div id="popup" class="popup">
+    <div class="popup-content">
+      <h2>GeoQuest</h2>
+      <p>
+        This platform helps people use Artificial Intelligence and OpenSource tools to geolocate images.
+        You can upload any image with visible feature and our tool will search its capture location.
+      </p>
+      <p>
+        In order to infer the position, we will analyze image's exif data, as well as visual elements such as buildings,
+        roads, structures and any other visible elements capable to give indication of the location.
+      </p>
+      <p>
+        Our tool is meant for research purpose only. Users should use the tool with privacy in mind.
+        Use responsibly. Share it around.
+      </p>
+      <button onclick="closePopup()">CLOSE</button>
+    </div>
+  </div>
+
+  <!-- Load your locationJS (DO NOT CHANGE ANYTHING IN location.js) -->
+  <script src="js/location.js"></script>
+  <script src="js/interact.js"></script>
 </body>
 </html>

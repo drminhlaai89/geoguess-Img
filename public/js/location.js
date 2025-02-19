@@ -14,12 +14,12 @@ const GEOCODING_COOLDOWN = 1000; // 1 second between requests
 let model = null;
 
 // Add MapTiler configuration
-let MAPTILER_KEY;
+let MAPTILER_KEY= 'r6GgZZ5YtCN9NEcDthoE';
 const MAPTILER_API = 'https://api.maptiler.com/';
 
 // Add OpenAI configuration
-let OPENAI_API_KEY;
-const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions';
+//let OPENAI_API_KEY;
+//const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions';
 
 // Add cache for predictions
 const predictionCache = new Map();
@@ -44,22 +44,9 @@ async function addMapTiles(url, maxRetries = 3) {
 
 // Initialize with keys from backend
 async function init() {
-    try {
-        const response = await fetch('https://geoguess-img.onrender.com/api/keys');
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        const keys = await response.json();
-        MAPTILER_KEY = keys.maptilerKey;
-        OPENAI_API_KEY = keys.openaiKey;
-        
-        // Initialize map and other features
-        initMap();
-        handleUrlParams();
-        await loadModel();
-    } catch (error) {
-        console.error('Error fetching API keys:', error);
-    }
+    initMap();
+    handleUrlParams();
+    await loadModel();
 }
 
 // Initialize map when page loads
@@ -94,7 +81,7 @@ function initMap() {
         }, 1000);
 
         // Set initial position and update location info
-        const initialPosition = { latitude: 40.7, longitude: -74.0 };
+        const initialPosition = { latitude: 46.86718, longitude: 8.23344 };
         map.setPosition(initialPosition);
         updateLocationInfo(initialPosition.latitude, initialPosition.longitude);
 
@@ -155,19 +142,6 @@ async function setMapStyle(style) {
 // Change building tilt
 function changeTilt(value) {
     map.setTilt(value);
-}
-
-// Toggle rotation
-function toggleRotation() {
-    isRotating = !isRotating;
-    if (isRotating) {
-        rotationInterval = setInterval(() => {
-            currentRotation = (currentRotation + 1) % 360;
-            map.setRotation(currentRotation);
-        }, 50);
-    } else {
-        clearInterval(rotationInterval);
-    }
 }
 
 // Update location info function to include reverse geocoding
@@ -269,10 +243,6 @@ function handleUrlParams() {
     const lat = parseFloat(urlParams.get('lat'));
     const lon = parseFloat(urlParams.get('lon'));
     const zoom = parseInt(urlParams.get('zoom'));
-
-    if (lat && lon) {
-        map.setView([lat, lon], zoom);
-    }
 }
 
 // Add keyboard controls
@@ -297,12 +267,6 @@ document.addEventListener('keydown', function(e) {
             map.setTilt(document.getElementById('tilt').value);
             break;
     }
-});
-
-// Handle window resize
-window.addEventListener('resize', () => {
-    // OSM Buildings handles resize automatically
-    // No need to call updateSize
 });
 
 // Function to get decimal coordinates from EXIF data
@@ -485,79 +449,15 @@ async function predictLocation(imageElement) {
         // Add this before the API call to verify the image data
         console.log('First 100 chars of image data:', base64Data.substring(0, 100));
 
-        // Create OpenAI API request
-        const response = await fetch(OPENAI_API_URL, {
+        const response = await fetch('https://geogess-187099062429.us-central1.run.app/api/predict', {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${OPENAI_API_KEY}`
+                'Content-Type': 'application/json'
             },
-            body: JSON.stringify({
-                model: "gpt-4o-2024-11-20",
-                messages: [
-                    {
-                        role: "user",
-                        content: [
-                            {
-                                type: "text",
-                                text: `As a geoguessing expert, analyze this image in detail:
-
-1) Key Observations (analyze ALL of these):
-   • Location Type & Setting:
-     - Identify exact type of waterway/road/location
-     - Note specific infrastructure (ferry terminals, ports, bridges)
-     - Describe surrounding buildings and structures
-     - Analyze urban/rural characteristics
-     - Document any visible landmarks
-
-   • Transportation Details:
-     - Record all visible vehicle types and numbers
-     - Note any vessel names, numbers, or registrations
-     - Identify transport routes and directions
-     - Document passenger types and patterns
-     - Analyze traffic/movement patterns
-
-   • Local Identifiers:
-     - Read and record ALL text visible (signs, boats, buildings)
-     - Note any regional/local style indicators
-     - Document architectural characteristics
-     - Identify local business types
-     - Look for administrative/district markers
-
-   • Environmental Markers:
-     - Record specific vegetation types
-     - Note water conditions and characteristics
-     - Document weather and lighting details
-     - Describe terrain features
-     - Analyze development patterns
-
-2) Location Analysis:
-   • Identify most specific location possible based on visible evidence
-   • Cross-reference multiple indicators (text, style, environment)
-   • Note any unique or distinctive features
-   • Consider local context and patterns
-   • Estimate relative distances to known points
-
-3) REQUIRED: End with coordinates in this exact format:
-{latitude:XX.XXXX, longitude:YY.YYYY}
-
-Provide coordinates based on the strongest visible evidence.
-If location is approximate, use the most reliable indicators seen.
-YOU MUST ALWAYS INCLUDE COORDINATES AT THE END.`
-                            },
-                            {
-                                type: "image_url",
-                                image_url: {
-                                    url: `data:image/jpeg;base64,${base64Data}`,
-                                }
-                            }
-                        ]
-                    }
-                ],
-                max_tokens: 1000
-            })
+            body: JSON.stringify({ base64Data: base64Data })
         });
 
+        
         if (!response.ok) {
             const errorData = await response.text();
             console.error('API Response:', errorData);
@@ -627,7 +527,7 @@ YOU MUST ALWAYS INCLUDE COORDINATES AT THE END.`
             const style = document.createElement('style');
             style.textContent = `
                 .gpt-analysis h4 {
-                    color: #fff;
+                    color: #333;
                     margin: 10px 0 5px 0;
                     font-size: 14px;
                     font-weight: bold;
@@ -856,6 +756,7 @@ function extractLocationName(text) {
     return sentences[0].trim();
 }
 
+
 // Update image handling to use prediction when GPS is not available
 document.getElementById('imageInput').addEventListener('change', async function(e) {
     // Check if ExifReader is available
@@ -913,8 +814,12 @@ document.getElementById('imageInput').addEventListener('change', async function(
             } else {
                 // No GPS data, try prediction
                 statusElement.textContent = 'No GPS data, analyzing image...';
-                await new Promise(resolve => img.onload = resolve);
-                const prediction = await predictLocation(img);
+                await new Promise(resolve => {
+                    if (img.complete) resolve();
+                    else img.onload = resolve;
+                  });
+                  const prediction = await simulatePredictionProgress(predictLocation(img));
+                  //const prediction = await predictLocation(img);
                 
                 if (prediction && prediction.latitude && prediction.longitude) {
                     latitude = prediction.latitude;
@@ -1040,4 +945,39 @@ function goToLocation(lat, lon, name) {
     // Clear search
     document.getElementById('searchInput').value = '';
     document.getElementById('searchResults').classList.remove('active');
-} 
+}
+
+function simulatePredictionProgress(promise) {
+    const statusContainer = document.getElementById('progressBarContainer');
+    const statusText = document.getElementById('uploadStatus');
+    const progressBar = document.getElementById('progressBar');
+
+    statusContainer.classList.remove('hidden');
+    statusText.classList.remove('hidden');
+    let progress = 0;
+    statusText.textContent = "Loading: " + progress + "%";
+    progressBar.style.width = progress + "%";
+    
+    const interval = setInterval(() => {
+      if (progress < 95) {
+        progress += 5;
+        statusText.textContent = "Loading: " + progress + "%";
+        progressBar.style.width = progress + "%";
+      }
+    }, 200);
+    
+    promise.finally(() => {
+      clearInterval(interval);
+      progress = 100;
+      statusText.textContent = "Loading: " + progress + "%";
+      progressBar.style.width = "100%";
+      // Optionally, you can hide the progress elements after a delay.
+    });
+    
+    return promise;
+  }
+  
+
+
+
+  
