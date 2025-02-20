@@ -45,7 +45,7 @@ body {
   
   /* Update the search box styling in left-controls */
 .left-controls .search-box {
-    background:white ;
+    background:rgba(255, 255, 255, 0.7) ;
     border-radius: 20px;  /* Oval shape */
     display: flex;
     align-items: center;
@@ -161,6 +161,7 @@ body {
     transform: translate(-50%, -50%);
     z-index: 1000;
     pointer-events: none;
+    transition: left 0.2s ease, top 0.2s ease;
   }
   
   .marker-dot {
@@ -176,7 +177,6 @@ body {
     position: absolute;
     top: 50%;
     left: 50%;
-    transform: translate(-50%, -50%);
     width: 24px;
     height: 24px;
     background: rgba(255, 0, 0, 0.2);
@@ -215,7 +215,6 @@ body {
     display: flex;
     flex-direction: column;
     padding: 5px 0;
-    font-weight: bold;
     color: #333;
   }
   
@@ -223,7 +222,6 @@ body {
     color: #333;
     font-size: 0.9em;
     margin-bottom: 6px;
-    font-weight: bold;
   }
   
   .info-row span {
@@ -365,7 +363,6 @@ body {
 
   #uploadImageText {
     margin-top: 20px; /* Adjust this value so that the text aligns with "Longitude:" */
-    font-weight: bold;
     color: #333;
   }
   
@@ -425,7 +422,7 @@ body {
     position: absolute;
     bottom: 90px;
     right: 15px;
-    background: rgba(26, 26, 26, 0.9);
+    background: #44b8e1;
     padding: 4px 8px;
     width: 190px;
     display: flex;

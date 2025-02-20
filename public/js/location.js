@@ -54,13 +54,14 @@ window.onload = init;
 
 function initMap() {
     try {
+        
         // Initialize map with better error handling
         map = new OSMBuildings({
             container: 'map',
-            position: { latitude: 40.7, longitude: -74.0 },
+            position: { latitude: 46.86718, longitude: 8.2334 },
             zoom: 16,
             tilt: 30,
-            minZoom: 3,
+            minZoom: 14.5,
             maxZoom: 18,
             attribution: '© MapTiler © OpenStreetMap contributors',
             disabled: false,
@@ -301,7 +302,11 @@ function createMarker(latitude, longitude) {
         <div class="marker-dot"></div>
         <div class="marker-pulse"></div>
     `;
+
     document.getElementById('map').appendChild(marker);
+
+    let debounceTimeout;
+
 
     // Update marker position
     function updateMarkerPosition() {
@@ -334,12 +339,21 @@ function createMarker(latitude, longitude) {
         }
     }
 
-    // Update on map changes
-    map.on('change', updateMarkerPosition);
-    updateMarkerPosition();
+    function handleMapChange() {
+        // Hide marker while the map is actively changing
+        marker.style.visibility = 'hidden';
+        clearTimeout(debounceTimeout);
+        debounceTimeout = setTimeout(() => {
+          marker.style.visibility = 'visible';
+        }, 200);
+        updateMarkerPosition();
+      }
 
+    // Update on map changes
+    map.on('change', handleMapChange);
     return marker;
 }
+
 
 // Load model when page loads
 async function loadModel() {
@@ -773,17 +787,27 @@ document.getElementById('imageInput').addEventListener('change', async function(
     // Clear previous preview and status
     previewElement.innerHTML = '';
     statusElement.textContent = '';
-    
+
+    if (!file) return;
+
+      // Debug logging to verify file size
+     console.log('Selected file:', file);
+     console.log('File size (bytes):', file.size);
+
+     const maxSize = 20 * 1024 * 1024;
+
     if (file) {
-        // Check file size (20MB = 20 * 1024 * 1024 bytes)
-        if (file.size > 20 * 1024 * 1024) {
+        if (file.size > maxSize) {
             statusElement.textContent = 'Error: Image size must be less than 20MB';
+            e.target.value = '';
             return;
         }
         
         // Check if it's an image
         if (!file.type.startsWith('image/')) {
             statusElement.textContent = 'Error: Please upload an image file';
+            console.log(statusElement.textContent);
+            e.target.value = '';
             return;
         }
         
@@ -845,6 +869,7 @@ document.getElementById('imageInput').addEventListener('change', async function(
             console.error('Error:', error);
             statusElement.textContent = 'Error processing image';
         }
+        // Check file size (20MB = 20 * 1024 * 1024 bytes)
     }
 });
 
