@@ -21,10 +21,15 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" />
 
   <link rel="stylesheet" href="css/style.css">
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script src="https://cdn.osmbuildings.org/OSMBuildings-Leaflet.js"></script>
 </head>
 <body>
-  <div id="map"></div>
-
+  <div id="map">
+    <!-- OSMBuildings container must be inside #map -->
+  </div>
   <!-- Left controls: Upload and Search -->
   <div class="left-controls">
     <div class="control-box">
@@ -64,10 +69,6 @@
                   <label>City:</label>
                   <span id="city">New York</span>
                 </div>
-                <div class="info-row">
-                  <label>Country:</label>
-                  <span id="country">USA</span>
-                </div>
               </div>
             </div>
             <div class="info-container">
@@ -75,6 +76,10 @@
                 <div class="info-row">
                   <label>Longitude:</label>
                   <span id="lng" class="coordinate-value">-74.006</span>
+                </div>
+                <div class="info-row">
+                  <label>Country:</label>
+                  <span id="country">USA</span>
                 </div>
               </div>
             </div>
@@ -119,10 +124,10 @@
   </div>
 
   <!-- New Tilt control container positioned at bottom left, matching width of map style controls -->
-  <div class="tilt-controls-bottom">
+  <!-- <div class="tilt-controls-bottom">
     <label for="tilt">Tilt:</label>
     <input type="range" id="tilt" min="0" max="45" value="30" onchange="changeTilt(this.value)" />
-  </div>
+  </div> -->
 
   <div class="map-style-controls">
     <button class="style-btn active" onclick="setMapStyle('streets')">Street View</button>

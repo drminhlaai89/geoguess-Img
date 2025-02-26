@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Map</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+        #map3d {
+            width: 100%;
+            height: 100vh; /* Use viewport height to ensure container has height */
+            position: absolute;
+            top: 0;
+            left: 0;
+            background: #f5f5f5; /* Add background color to ensure visibility */
+        }
+        .marker-dot {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background-color: #FF4136;
+            border: 3px solid #FFFFFF;
+            box-shadow: 0 0 5px rgba(0,0,0,0.5);
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        .marker-pulse {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background-color: rgba(255, 65, 54, 0.3);
+            border: 3px solid rgba(255, 65, 54, 0.3);
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% {
+                transform: translate(-50%, -50%) scale(0.5);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(1.5);
+                opacity: 0;
+            }
+        }
+        .message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 15px 20px;
+            border-radius: 5px;
+            z-index: 1001;
+            display: none;
+        }
+        .map-marker {
+            position: absolute;
+            z-index: 9999;
+            pointer-events: none;
+        }
+        .marker-dot {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background-color: #FF4136;
+            border: 3px solid #FFFFFF;
+            box-shadow: 0 0 5px rgba(0,0,0,0.5);
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10000;
+        }
+        .marker-pulse {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background-color: rgba(255, 65, 54, 0.3);
+            border: 3px solid rgba(255, 65, 54, 0.3);
+            animation: pulse 1.5s infinite;
+            z-index: 9999;
+        }
+    </style>
+</head>
+<body>
+    <div id="map3d"></div>
+    <!-- <div class="tilt-controls-bottom">
+        <label for="tilt">Tilt:</label>
+        <input type="range" id="tilt" min="0" max="45" value="30" />
+    </div> -->
+    <div id="message" class="message">Loading 3D map...</div>
+
+    <script>
+        // Delay loading OSMBuildings until container is ready
+        window.onload = function() {
+            document.getElementById('message').style.display = 'block';
+            
+            // Ensure container is sized properly
+            const mapContainer = document.getElementById('map3d');
+            const rect = mapContainer.getBoundingClientRect();
+            
+            if (rect.height < 100 || rect.width < 100) {
+                console.warn('Container size may be too small:', rect);
+                mapContainer.style.height = '100vh';
+                mapContainer.style.width = '100%';
+            }
+            
+            // Load OSMBuildings script after a short delay
+            setTimeout(function() {
+                const script = document.createElement('script');
+                script.src = 'https://cdn.osmbuildings.org/4.1.1/OSMBuildings.js';
+                script.onload = initMap;
+                script.onerror = function() {
+                    document.getElementById('message').textContent = 'Failed to load 3D map library';
+                    document.getElementById('message').style.display = 'block';
+                };
+                document.head.appendChild(script);
+            }, 500);
+        };
+        
+        // Map configuration
+        const MAPTILER_KEY = 'D80fk1kYNQqK2P78WoTS';
+        let map;
+        let currentMarker = null;
+        let mapTileLayer;
+        
+        // Get parameters from URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const lat = parseFloat(urlParams.get('lat')) || 46.86718;
+        const lng = parseFloat(urlParams.get('lng')) || 8.2334;
+        const zoom = parseInt(urlParams.get('zoom')) || 16;
+        
+        // Initialize map
+        function initMap() {
+            try {
+                document.getElementById('message').textContent = 'Initializing 3D map...';
+                
+                // Ensure container is properly sized before creating map
+                const container = document.getElementById('map3d');
+                
+                // Create OSMBuildings map with more robust error handling
+                setTimeout(() => {
+                    try {
+                        map = new OSMBuildings({
+                            container: 'map3d',
+                            position: { latitude: lat, longitude: lng },
+                            zoom: zoom || 10, // Default to 10 if zoom is not provided
+                            tilt: 30,
+                            minZoom: 10, // Changed from 14.5 to allow more zoomed out view
+                            maxZoom: 20,
+                            attribution: '© MapTiler © OpenStreetMap contributors'
+                        });
+                        
+                        // Hide the message when map is ready
+                        document.getElementById('message').style.display = 'none';
+                        
+                        // Add map tiles with a stored reference
+                        mapTileLayer = map.addMapTiles(
+                            `https://api.maptiler.com/maps/basic-v2/{z}/{x}/{y}.png?key=${MAPTILER_KEY}`,
+                            {
+                                attribution: '© <a href="https://www.maptiler.com/copyright/">MapTiler</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+                            }
+                        );
+                        
+                        // Add buildings - use the correct method
+                        map.addGeoJSONTiles(
+                            'https://{s}.data.osmbuildings.org/0.2/59fcc2e8/tile/{z}/{x}/{y}.json'
+                        );
+                        
+                        // Add event listener to report position changes back to parent window
+                        map.on('change', function() {
+                            const position = map.getPosition();
+                            window.parent.postMessage({
+                                action: 'positionUpdate',
+                                latitude: position.latitude,
+                                longitude: position.longitude,
+                                zoom: map.getZoom()
+                            }, '*');
+                        });
+                        
+                        // Check if we should create a marker on initialization
+                        const noMarker = urlParams.get('nomarker') === 'true';
+                        if (!noMarker) {
+                            // Create marker only if not suppressed
+                            createMarker3D(lat, lng);
+                        }
+                        
+                        // Listen for messages from parent
+                        window.addEventListener('message', function(event) {
+                            try {
+                                console.log("Received message in 3D map:", event.data);
+                                
+                                if (event.data) {
+                                    // Handle style change messages
+                                    if (event.data.action === 'changeStyle') {
+                                        console.log('3D map changing style to:', event.data.style);
+                                        
+                                        try {
+                                            // Handle tile layer removal
+                                            try {
+                                                // Different methods to try - OSMBuildings API varies by version
+                                                if (typeof map.clear === 'function') {
+                                                    map.clear();
+                                                } else if (typeof map.removeMapTiles === 'function') {
+                                                    map.removeMapTiles();
+                                                } else {
+                                                    // Just add new tiles on top - most versions of OSMBuildings
+                                                    // will replace existing tiles automatically
+                                                    console.log('Using automatic tile replacement');
+                                                }
+                                            } catch (e1) {
+                                                console.log('Could not cleanly remove tiles:', e1);
+                                            }
+                                            
+                                            // Add the new tile layer based on style
+                                            if (event.data.style === 'satellite') {
+                                                map.addMapTiles(
+                                                    `https://api.maptiler.com/maps/hybrid/{z}/{x}/{y}.jpg?key=${MAPTILER_KEY}`,
+                                                    {
+                                                        attribution: '© <a href="https://www.maptiler.com/copyright/">MapTiler</a>'
+                                                    }
+                                                );
+                                                console.log('3D map switched to satellite view');
+                                            } else {
+                                                map.addMapTiles(
+                                                    `https://api.maptiler.com/maps/basic-v2/{z}/{x}/{y}.png?key=${MAPTILER_KEY}`,
+                                                    {
+                                                        attribution: '© <a href="https://www.maptiler.com/copyright/">MapTiler</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+                                                    }
+                                                );
+                                                console.log('3D map switched to street view');
+                                            }
+                                            
+                                            // Skip trying to remove buildings - just re-add them
+                                            // OSMBuildings will handle this internally
+                                            map.addGeoJSONTiles(
+                                                'https://{s}.data.osmbuildings.org/0.2/59fcc2e8/tile/{z}/{x}/{y}.json'
+                                            );
+                                            
+                                            // Force update marker if needed
+                                            if (currentMarker) {
+                                                ensureMarkerVisible();
+                                            }
+                                        } catch (err) {
+                                            console.error('Error changing 3D map style:', err);
+                                        }
+                                    }
+                                    
+                                    // Handle other message types...
+                                }
+                            } catch (error) {
+                                console.error("Error processing message in 3D map:", error);
+                            }
+                        });
+                    } catch (error) {
+                        console.error('Error initializing 3D map:', error);
+                        document.getElementById('message').textContent = 'Error loading 3D map: ' + error.message;
+                        document.getElementById('message').style.display = 'block';
+                        
+                        // Notify parent of failure
+                        window.parent.postMessage({
+                            action: 'mapError',
+                            error: error.message
+                        }, '*');
+                    }
+                }, 100);
+            } catch (error) {
+                console.error('Outer error initializing 3D map:', error);
+                document.getElementById('message').textContent = 'Failed to initialize 3D map';
+                document.getElementById('message').style.display = 'block';
+            }
+        }
+        
+        // Create marker
+        function createMarker3D(latitude, longitude) {
+            console.log("Creating 3D marker at:", latitude, longitude);
+            
+            // Remove previous marker if exists
+            if (currentMarker) {
+                console.log("Removing previous 3D marker");
+                currentMarker.remove();
+                currentMarker = null;
+            }
+
+            try {
+                // Create marker element with enhanced visibility
+                const marker = document.createElement('div');
+                marker.className = 'map-marker';
+                marker.style.zIndex = "10000"; // Ensure high z-index
+                marker.style.position = "absolute";
+                marker.style.pointerEvents = "none";
+                marker.innerHTML = `
+                    <div class="marker-dot"></div>
+                    <div class="marker-pulse"></div>
+                `;
+
+                // Make sure the map container exists
+                const container = document.getElementById('map3d');
+                if (!container) {
+                    console.error("Map container not found");
+                    return null;
+                }
+                
+                console.log("Appending marker to container:", container);
+                container.appendChild(marker);
+
+                let debounceTimeout;
+                let isMapMoving = false;
+                let visibilityFallbackTimer;
+
+                // Function to ensure marker becomes visible again and update its position
+                function ensureMarkerVisible() {
+                    console.log("Ensuring marker is visible");
+                    isMapMoving = false;
+                    
+                    // Force recalculation of position from the actual map position
+                    try {
+                        if (map) {
+                            const position = map.project(latitude, longitude, map.getZoom());
+                            if (position) {
+                                const rect = container.getBoundingClientRect();
+                                
+                                // Apply rotation adjustment
+                                const rotation = map.getRotation() * Math.PI / 180;
+                                const centerX = rect.width / 2;
+                                const centerY = rect.height / 2;
+                                
+                                // Calculate rotated position
+                                const dx = position.x - centerX;
+                                const dy = position.y - centerY;
+                                const rotatedX = dx * Math.cos(rotation) - dy * Math.sin(rotation);
+                                const rotatedY = dx * Math.sin(rotation) + dy * Math.cos(rotation);
+                                
+                                // Set marker position
+                                marker.style.left = (centerX + rotatedX) + 'px';
+                                marker.style.top = (centerY + rotatedY) + 'px';
+                                
+                                // Apply counter-rotation to keep marker upright
+                                marker.style.transform = `translate(-50%, -50%) rotate(${-map.getRotation()}deg)`;
+                                
+                                console.log("Marker repositioned at:", marker.style.left, marker.style.top);
+                            }
+                        }
+                    } catch (err) {
+                        console.error("Error in forced position update:", err);
+                    }
+                    
+                    // Now make it visible
+                    marker.style.display = 'block';
+                    marker.style.visibility = 'visible';
+                }
+
+                // Initial positioning for the marker - call immediately
+                ensureMarkerVisible();
+                
+                // Update position when map changes
+                map.on('change', function() {
+                    // Update the marker position but don't change visibility
+                    try {
+                        if (!map) return;
+                        
+                        const position = map.project(latitude, longitude, map.getZoom());
+                        if (position) {
+                            const rect = container.getBoundingClientRect();
+                            
+                            // Apply rotation adjustment
+                            const rotation = map.getRotation() * Math.PI / 180;
+                            const centerX = rect.width / 2;
+                            const centerY = rect.height / 2;
+                            
+                            // Calculate rotated position
+                            const dx = position.x - centerX;
+                            const dy = position.y - centerY;
+                            const rotatedX = dx * Math.cos(rotation) - dy * Math.sin(rotation);
+                            const rotatedY = dx * Math.sin(rotation) + dy * Math.cos(rotation);
+                            
+                            // Set marker position (but don't change visibility)
+                            marker.style.left = (centerX + rotatedX) + 'px';
+                            marker.style.top = (centerY + rotatedY) + 'px';
+                            
+                            // Apply counter-rotation to keep marker upright
+                            marker.style.transform = `translate(-50%, -50%) rotate(${-map.getRotation()}deg)`;
+                        }
+                    } catch (err) {
+                        console.error("Error updating marker on map change:", err);
+                    }
+                });
+                
+                // Handle map interaction start - hide marker
+                map.on('pointerdown', function() {
+                    console.log("Map pointer down - hiding marker");
+                    isMapMoving = true;
+                    marker.style.visibility = 'hidden';
+                    
+                    // Clear any existing visibility timers
+                    clearTimeout(debounceTimeout);
+                    clearTimeout(visibilityFallbackTimer);
+                    
+                    // Set fallback timer to ensure marker becomes visible again (500ms instead of 2000ms)
+                    visibilityFallbackTimer = setTimeout(ensureMarkerVisible, 500);
+                });
+                
+                // Handle map interaction end - show marker after delay (100ms instead of 200ms)
+                map.on('pointerup', function() {
+                    console.log("Map pointer up - showing marker after delay");
+                    clearTimeout(debounceTimeout);
+                    debounceTimeout = setTimeout(ensureMarkerVisible, 100);
+                });
+                
+                // Handle move end - extra check for marker visibility (100ms instead of 200ms)
+                map.on('moveend', function() {
+                    console.log("Map move ended - updating marker");
+                    clearTimeout(debounceTimeout);
+                    debounceTimeout = setTimeout(ensureMarkerVisible, 100);
+                });
+                
+                // Create additional event listener for touch end (150ms instead of 300ms)
+                document.addEventListener('touchend', function() {
+                    console.log("Touch ended - ensuring marker visibility");
+                    setTimeout(ensureMarkerVisible, 150);
+                });
+                
+                currentMarker = marker;
+                return marker;
+            } catch (err) {
+                console.error("Error in createMarker3D:", err);
+                return null;
+            }
+        }
+    </script>
+</body>
+</html> 

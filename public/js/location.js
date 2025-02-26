@@ -5,6 +5,12 @@ let rotationInterval;
 let currentRotation = 0;
 let currentMarker = null;
 let currentStyle = 'streets';
+// Add variables to track map mode
+let currentMapMode = '2d'; // Start with 2D mode
+let leafletMap = null;
+let osmMap = null;
+let mapCenter = { lat: 46.86718, lng: 8.2334 };
+let mapZoom = 8; // Changed from 10 to 8 for a more zoomed out initial view
 
 // Add rate limiting for geocoding requests
 let lastGeocodingRequest = 0;
@@ -14,15 +20,26 @@ const GEOCODING_COOLDOWN = 1000; // 1 second between requests
 let model = null;
 
 // Add MapTiler configuration
-let MAPTILER_KEY= 'r6GgZZ5YtCN9NEcDthoE';
+let MAPTILER_KEY= '5FhTjwe5aejl438P7D3Q';
 const MAPTILER_API = 'https://api.maptiler.com/';
 
 // Add OpenAI configuration
 //let OPENAI_API_KEY;
 //const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions';
 
-// Add cache for predictions
 const predictionCache = new Map();
+
+// Add a variable to track the last predicted or set location
+let lastPredictedLocation = null;
+
+// Add this global variable near the top of the file with other globals
+let predictionIsComplete = false;
+
+// Add a new variable to track current map view position
+let currentMapPosition = {
+    latitude: 46.86718,
+    longitude: 8.2334
+};
 
 // Add tile layers with error handling and retries
 async function addMapTiles(url, maxRetries = 3) {
@@ -42,107 +59,664 @@ async function addMapTiles(url, maxRetries = 3) {
     await loadTiles();
 }
 
+// Function to dynamically load a script
+function loadScript(url) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = url;
+    script.id = url.split('/').pop().replace(/\./g, '-'); // Create ID from filename
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.appendChild(script);
+  });
+}
+
+// Function to remove a script
+function removeScript(id) {
+  const script = document.getElementById(id);
+  if (script) {
+    script.remove();
+  }
+}
+
 // Initialize with keys from backend
 async function init() {
-    initMap();
+    // Start with 2D map
+    map2d();
     handleUrlParams();
     await loadModel();
+
+    // Create toggle button if it doesn't exist
+    if (!document.getElementById('mapModeToggle')) {
+        const toggleButton = document.createElement('button');
+        toggleButton.id = 'mapModeToggle';
+        toggleButton.className = 'map-mode-toggle';
+        toggleButton.textContent = 'Switch to 3D';
+        toggleButton.onclick = toggleMapMode;
+        toggleButton.style.display = 'none'; // Hide by default
+        document.body.appendChild(toggleButton);
+    }
+
+    // Create stylesheet for 3D markers if it doesn't exist
+    if (!document.getElementById('map-marker-styles')) {
+        const markerStyles = document.createElement('style');
+        markerStyles.id = 'map-marker-styles';
+        markerStyles.textContent = `
+            .map-marker, .map-marker-3d {
+                position: absolute;
+                z-index: 9999;
+                pointer-events: none;
+            }
+            .marker-dot {
+                width: 16px;
+                height: 16px;
+                border-radius: 50%;
+                background-color: #FF4136;
+                border: 3px solid #FFFFFF;
+                box-shadow: 0 0 5px rgba(0,0,0,0.5);
+            }
+            .marker-pulse {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                width: 40px;
+                height: 40px;
+                border-radius: 50%;
+                background-color: rgba(255, 65, 54, 0.3);
+                border: 3px solid rgba(255, 65, 54, 0.3);
+                animation: pulse 1.5s infinite;
+            }
+            @keyframes pulse {
+                0% {
+                    transform: translate(-50%, -50%) scale(0.5);
+                    opacity: 1;
+                }
+                100% {
+                    transform: translate(-50%, -50%) scale(1.5);
+                    opacity: 0;
+                }
+            }
+        `;
+        document.head.appendChild(markerStyles);
+    }
 }
 
 // Initialize map when page loads
-window.onload = init;
-
-function initMap() {
+function map2d() {
     try {
+        console.log('Initializing 2D map...');
         
-        // Initialize map with better error handling
-        map = new OSMBuildings({
-            container: 'map',
-            position: { latitude: 46.86718, longitude: 8.2334 },
-            zoom: 16,
-            tilt: 30,
-            minZoom: 14.5,
-            maxZoom: 18,
-            attribution: '© MapTiler © OpenStreetMap contributors',
-            disabled: false,
-        });
+        // Reset marker tracking when initializing
+        const hadMarker = currentMarker !== null;
+        currentMarker = null;
+        
+        // Initialize Leaflet map
+        leafletMap = L.map('map', { 
+            zoomControl: false,
+            attributionControl: true
+        }).setView([mapCenter.lat, mapCenter.lng], mapZoom);
+        
+        // Set global map reference
+        map = leafletMap;
+        
+        // Set map mode
+        currentMapMode = '2d';
 
-        // Add base tile layers with proper URL format
-        const streetTileUrl = `https://api.maptiler.com/maps/basic-v2/{z}/{x}/{y}.png?key=${MAPTILER_KEY}`;
-        addMapTiles(streetTileUrl);
-
-        // Add building tiles
-        map.addGeoJSONTiles(
-            'https://{s}.data.osmbuildings.org/0.2/59fcc2e8/tile/{z}/{x}/{y}.json'
-        );
-
-        // Set initial tilt
-        setTimeout(() => {
-            map.setTilt(30);
-        }, 1000);
-
-        // Set initial position and update location info
-        const initialPosition = { latitude: 46.86718, longitude: 8.23344 };
-        map.setPosition(initialPosition);
-        updateLocationInfo(initialPosition.latitude, initialPosition.longitude);
-
-        // Add movement listener for continuous updates
-        map.on('change', function() {
-            const pos = map.getPosition();
-            updateLocationInfo(pos.latitude, pos.longitude);
-        });
-
-        // Initialize map style buttons
-        const mapStyleControls = document.querySelector('.map-style-controls');
-        if (mapStyleControls) {
-            const streetBtn = mapStyleControls.querySelector('[onclick="setMapStyle(\'streets\')"]');
-            const satelliteBtn = mapStyleControls.querySelector('[onclick="setMapStyle(\'satellite\')"]');
-
-            if (streetBtn && satelliteBtn) {
-                streetBtn.onclick = () => setMapStyle('streets');
-                satelliteBtn.onclick = () => setMapStyle('satellite');
+        // Create tile layers
+        window.satelliteLayer = L.tileLayer(
+            `https://api.maptiler.com/maps/hybrid/{z}/{x}/{y}.jpg?key=${MAPTILER_KEY}`,
+            {
+                maxZoom: 19,
+                maxNativeZoom: 20,
+                attribution: '© MapTiler © OpenStreetMap contributors',
             }
+        );
+        
+        window.streetLayer = L.tileLayer(
+            'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+            {
+                attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+                maxZoom: 19,
+                maxNativeZoom: 20,
+                subdomains: ['a', 'b', 'c']
+            }
+        );
+        
+        // Add the correct base layer based on current style
+        if (currentStyle === 'satellite') {
+            satelliteLayer.addTo(map);
+        } else {
+            streetLayer.addTo(map);
         }
+        
+        // Set the initial position
+        const initialCenter = map.getCenter();
+        updateLocationInfo(initialCenter.lat, initialCenter.lng);
+        
+        // Listen for map movement and update the location info when it stops moving
+        map.on('moveend', function() {
+            const center = map.getCenter();
+            updateLocationInfo(center.lat, center.lng);
+            // Save current position and zoom
+            mapCenter = { lat: center.lat, lng: center.lng };
+            mapZoom = map.getZoom();
+            updateToggleButtonVisibility();
+        });
 
-        // Initialize search
+        // Add zoom change event to show/hide 3D toggle button
+        map.on('zoomend', function() {
+            updateToggleButtonVisibility();
+        });
+
         initSearch();
 
+        // Add the buildings layer and store reference
+        window.osmbLayer = new OSMBuildings().load(
+            'https://{s}.data.osmbuildings.org/0.2/59fcc2e8/tile/{z}/{x}/{y}.json'
+        ).addTo(map);
+        
+        // Update toggle button visibility initially
+        updateToggleButtonVisibility();
+
+        // Only create a marker if we have predicted a location
+        if (lastPredictedLocation && hadMarker && document.getElementById('uploadStatus').textContent.includes('100%')) {
+            console.log("Recreating marker in 2D mode after prediction complete");
+            createMarker(lastPredictedLocation.latitude, lastPredictedLocation.longitude);
+        }
     } catch (error) {
-        console.error('Error initializing map:', error);
-        document.getElementById('map').innerHTML = 'Error loading map. Please refresh the page.';
+        // Error handling...
+    }
+}
+
+window.onload = init;
+
+// Function to show/hide the 3D toggle button based on zoom level
+function updateToggleButtonVisibility() {
+    const toggleButton = document.getElementById('mapModeToggle');
+    if (!toggleButton) return;
+    
+    let zoomLevel;
+    
+    // Get zoom level based on map type
+    if (currentMapMode === '2d' && map && typeof map.getZoom === 'function') {
+        zoomLevel = map.getZoom();
+    } else if (currentMapMode === '3d' && map && typeof map.getZoom === 'function') {
+        zoomLevel = map.getZoom();
+    } else {
+        zoomLevel = mapZoom;
+    }
+    
+    if (zoomLevel >= 17) {
+        // Show toggle button with styling
+        toggleButton.style.display = 'block';
+        toggleButton.style.position = 'absolute';
+        toggleButton.style.bottom = '100px';
+        toggleButton.style.right = '10px';
+        toggleButton.style.zIndex = '1000';
+        toggleButton.style.padding = '8px 12px';
+        toggleButton.style.backgroundColor = '#fff';
+        toggleButton.style.border = '2px solid #ddd';
+        toggleButton.style.borderRadius = '4px';
+        toggleButton.style.cursor = 'pointer';
+        toggleButton.style.boxShadow = '0 2px 4px rgba(0,0,0,0.2)';
+        toggleButton.style.fontWeight = 'bold';
+    } else {
+        // Hide toggle button
+        toggleButton.style.display = 'none';
+    }
+    
+    // Update button text based on current mode
+    if (toggleButton) {
+        toggleButton.textContent = currentMapMode === '2d' ? 'Switch to 3D' : 'Switch to 2D';
+    }
+    
+    // Also handle tilt controls visibility
+    const tiltControls = document.querySelector('.tilt-controls-bottom');
+    if (tiltControls) {
+        tiltControls.style.display = currentMapMode === '3d' ? 'block' : 'none';
+    }
+}
+
+// Helper function to fall back to 2D mode
+function fallbackTo2D() {
+    console.log('Falling back to 2D map');
+    
+    // Remove any existing 3D markers
+    if (currentMarker && typeof currentMarker.remove === 'function') {
+        currentMarker.remove();
+        currentMarker = null;
+    }
+    
+    // Set mode to 2D before removing to prevent cleanup errors
+    currentMapMode = '2d';
+    
+    // Properly remove the map if it exists
+    if (map) {
+        try {
+            // Only call remove if it's a function
+            if (typeof map.remove === 'function') {
+        map.remove();
+            }
+        } catch (e) {
+            console.warn('Error removing 3D map:', e);
+        }
+        map = null;
+    }
+    
+    // Clear the map container
+    const mapContainer = document.getElementById('map');
+    if (mapContainer) {
+    mapContainer.innerHTML = '';
+    // Reset transform CSS
+    mapContainer.style.transform = 'none';
+    }
+    
+    // Wait a moment before recreating the map
+    setTimeout(() => {
+        // Initialize 2D map with clean state
+        map2d();
+        
+        // Make sure tilt controls are hidden
+        const tiltControls = document.querySelector('.tilt-controls-bottom');
+        if (tiltControls) {
+            tiltControls.style.display = 'none';
+        }
+        
+        const tiltControl = document.getElementById('tilt');
+        if (tiltControl) {
+            tiltControl.disabled = true;
+        }
+        
+        // Update toggle button
+        updateToggleButtonVisibility();
+    }, 100);
+}
+
+// Function to properly initialize the 3D map
+async function initMap() {
+    try {
+        // Save current position
+        if (map && map.getCenter) {
+            const center = map.getCenter();
+            mapCenter = { lat: center.lat, lng: center.lng };
+            mapZoom = map.getZoom();
+        }
+        
+        // Remove current map properly
+        if (map && map.remove) {
+            map.remove();
+        }
+        map = null;
+        
+        // Clear the map container
+        const mapContainer = document.getElementById('map');
+        mapContainer.innerHTML = '';
+        
+        // Set up container
+        mapContainer.style.width = '100%';
+        mapContainer.style.height = '100%';
+        
+        // Create a temporary loading message
+        const loadingDiv = document.createElement('div');
+        loadingDiv.textContent = 'Loading 3D map...';
+        loadingDiv.style.position = 'absolute';
+        loadingDiv.style.top = '50%';
+        loadingDiv.style.left = '50%';
+        loadingDiv.style.transform = 'translate(-50%, -50%)';
+        loadingDiv.style.background = 'rgba(255,255,255,0.8)';
+        loadingDiv.style.padding = '10px';
+        loadingDiv.style.borderRadius = '5px';
+        mapContainer.appendChild(loadingDiv);
+        
+        // Give the browser a moment to update the DOM
+        await new Promise(resolve => setTimeout(resolve, 100));
+        
+        // Initialize OSMBuildings
+        try {
+        const osmb = new OSMBuildings({
+            container: 'map',
+            position: { latitude: mapCenter.lat, longitude: mapCenter.lng },
+            zoom: mapZoom,
+                tilt: 30, // Changed from 0 to 30 for default tilt
+            minZoom: 14.5,
+            maxZoom: 20,
+            attribution: '© MapTiler © OpenStreetMap contributors'
+        });
+        
+        map = osmb;
+        currentMapMode = '3d';
+        
+        // Add map tiles
+        const tileUrl = currentStyle === 'satellite' 
+            ? `https://api.maptiler.com/maps/hybrid/{z}/{x}/{y}.jpg?key=${MAPTILER_KEY}`
+            : `https://api.maptiler.com/maps/basic-v2/{z}/{x}/{y}.png?key=${MAPTILER_KEY}`;
+        
+            await addMapTiles(tileUrl);
+        
+        // Add buildings
+        osmb.addGeoJSONTiles(
+            'https://{s}.data.osmbuildings.org/0.2/59fcc2e8/tile/{z}/{x}/{y}.json'
+        );
+        } catch (err) {
+            console.error('Error initializing OSMBuildings:', err);
+            throw err;
+        }
+        
+        // Remove loading message
+        loadingDiv.remove();
+        
+        // Enable tilt controls if they exist
+        const tiltControl = document.getElementById('tilt');
+        if (tiltControl) {
+            tiltControl.disabled = false;
+            tiltControl.value = 30; // Changed from 0 to 30 to match the default tilt
+        }
+        
+        // Show tilt controls
+        const tiltControls = document.querySelector('.tilt-controls-bottom');
+        if (tiltControls) {
+            tiltControls.style.display = 'block';
+        }
+        
+        // Update button text
+        const toggleButton = document.getElementById('mapModeToggle');
+        if (toggleButton) {
+            toggleButton.textContent = 'Switch to 2D';
+        }
+        
+    } catch (error) {
+        console.error('Error initializing 3D map:', error);
+        fallbackTo2D();
+    }
+}
+
+// Function to toggle between 2D and 3D map modes using iframes
+async function toggleMapMode() {
+    try {
+        // Prevent multiple rapid clicks
+        const toggleButton = document.getElementById('mapModeToggle');
+        if (toggleButton) {
+            if (toggleButton.disabled) {
+                console.log('Map switch already in progress');
+                return;
+            }
+            toggleButton.disabled = true;
+        }
+        
+        // Capture current position but don't overwrite prediction
+        if (map) {
+            if (currentMapMode === '2d' && map.getCenter) {
+                const center = map.getCenter();
+                currentMapPosition = {
+                    latitude: center.lat,
+                    longitude: center.lng
+                };
+                console.log('Captured current map center:', currentMapPosition);
+            }
+        }
+        
+        // Use the saved prediction location for markers if available
+        // Otherwise use current position just for centering the map
+        const positionForMarker = lastPredictedLocation;
+        const positionForMap = lastPredictedLocation || currentMapPosition;
+        
+        console.log('Position for marker:', positionForMarker);
+        console.log('Position for map centering:', positionForMap);
+        
+        if (currentMapMode === '2d') {
+            // SWITCHING TO 3D MODE
+            console.log('Switching to 3D mode');
+            
+            // Create or get the iframe with coordinates but WITHOUT creating a marker
+            let iframe = document.getElementById('map3dFrame');
+            if (!iframe) {
+                iframe = document.createElement('iframe');
+                iframe.id = 'map3dFrame';
+                iframe.style.border = 'none';
+                iframe.style.width = '100%';
+                iframe.style.height = '100%';
+                iframe.style.position = 'absolute';
+                iframe.style.top = '0';
+                iframe.style.left = '0';
+                iframe.style.zIndex = '900';
+                iframe.style.display = 'none';
+                iframe.style.backgroundColor = '#f0f0f0';
+                document.body.appendChild(iframe);
+            }
+            
+            // Use current predicted location if available, otherwise use map center
+            const targetLat = positionForMarker ? positionForMarker.latitude : positionForMap.latitude;
+            const targetLng = positionForMarker ? positionForMarker.longitude : positionForMap.longitude;
+            
+            // Don't create marker on initialization
+            const url = `map3d.html?lat=${targetLat}&lng=${targetLng}&zoom=${mapZoom}&nomarker=true`;
+            iframe.src = url;
+            
+            // Wait for iframe to load with proper error handling
+            await new Promise(resolve => {
+                iframe.onload = resolve;
+                setTimeout(resolve, 5000); // Timeout
+            });
+            
+            // Hide 2D map, show 3D iframe
+            document.getElementById('map').style.visibility = 'hidden';
+            iframe.style.display = 'block';
+            
+            // Update mode state
+            currentMapMode = '3d';
+            
+            // Update button 
+            if (toggleButton) {
+                toggleButton.textContent = 'Switch to 2D';
+                toggleButton.disabled = false;
+            }
+            
+            // Setup message listener
+            window.addEventListener('message', receiveMessage);
+            
+            // Create marker after a delay to ensure the map is ready
+            if (positionForMarker) {
+                // Check both methods to determine if prediction is complete
+                const statusCheck = document.getElementById('uploadStatus').textContent.includes('100%');
+                const readyForMarker = predictionIsComplete || statusCheck;
+                
+                console.log('Current uploadStatus:', document.getElementById('uploadStatus').textContent);
+                console.log('Status check result:', statusCheck);
+                console.log('Global prediction flag:', predictionIsComplete);
+                console.log('Ready for marker:', readyForMarker);
+                
+                // Only create marker if prediction is complete by either measure
+                if (readyForMarker) {
+                    console.log('Will create 3D marker for:', positionForMarker);
+                    
+                    // Single attempt with longer delay for more reliable marker creation
+                    setTimeout(() => {
+                        console.log('Creating 3D marker now:', positionForMarker);
+                        
+                        // First ensure position is set
+                        iframe.contentWindow.postMessage({
+                            action: 'setPosition',
+                            latitude: positionForMarker.latitude,
+                            longitude: positionForMarker.longitude,
+                            zoom: mapZoom
+                        }, '*');
+                        
+                        // Then create marker
+                        setTimeout(() => {
+                            iframe.contentWindow.postMessage({
+                                action: 'createMarker',
+                                latitude: positionForMarker.latitude,
+                                longitude: positionForMarker.longitude
+                            }, '*');
+                        }, 500);
+                    }, 2000);
+                } else {
+                    console.log('Prediction not complete yet, skipping marker creation');
+                }
+            }
+        } else {
+            // SWITCHING TO 2D MODE
+            console.log('Switching to 2D mode');
+            
+            // Hide iframe, show 2D map
+            const iframe = document.getElementById('map3dFrame');
+            if (iframe) {
+                iframe.style.display = 'none';
+            }
+            document.getElementById('map').style.visibility = 'visible';
+            
+            // Update mode
+            currentMapMode = '2d';
+            
+            // Force update position and create marker
+            if (positionForMarker) {
+                console.log('Creating 2D marker for:', positionForMarker);
+                // Small delay to ensure map is ready, then force full update
+                setTimeout(() => {
+                    // First make sure the map is centered correctly
+                    if (map && typeof map.setView === 'function') {
+                        map.setView([positionForMarker.latitude, positionForMarker.longitude], mapZoom);
+                        
+                        // Force marker to be created after map is ready
+                        setTimeout(() => {
+                            // Create marker directly instead of through updateLocationDisplay
+                            createMarker(positionForMarker.latitude, positionForMarker.longitude);
+                            
+                            // Update location info display
+                            updateLocationInfo(positionForMarker.latitude, positionForMarker.longitude);
+                        }, 100);
+                    }
+                }, 250);
+            } else {
+                console.log('No position to set, skipping 2D marker creation');
+            }
+            
+            // Update button
+            if (toggleButton) {
+                toggleButton.textContent = 'Switch to 3D';
+                toggleButton.disabled = false;
+            }
+        }
+    } catch (error) {
+        console.error('Error toggling map mode:', error);
+        if (toggleButton) {
+            toggleButton.disabled = false;
+        }
+    }
+}
+
+// Function to handle messages from the iframe - ensure position updates are processed
+function receiveMessage(event) {
+    try {
+        const data = event.data;
+        console.log("Message received from iframe:", data);
+        
+        if (data.action === 'positionUpdate') {
+            // Store position data in current position only, not prediction
+            mapCenter = { lat: data.latitude, lng: data.longitude };
+            mapZoom = data.zoom;
+            
+            // Update current map position but preserve lastPredictedLocation
+            currentMapPosition = {
+                latitude: data.latitude,
+                longitude: data.longitude
+            };
+            
+            // Log this update for debugging
+            console.log('Updated currentMapPosition from 3D map:', currentMapPosition);
+            console.log('Preserved lastPredictedLocation:', lastPredictedLocation);
+            
+            // Call position callback if it exists
+            if (window.receivePositionFromIframe) {
+                window.receivePositionFromIframe(data);
+                window.receivePositionFromIframe = null;
+            }
+            
+            // Update location info with new position (but don't create new marker)
+            updateLocationInfo(data.latitude, data.longitude);
+        } else if (data.action === 'markerCreated') {
+            if (data.success) {
+                console.log('3D marker successfully created at:', data.latitude, data.longitude);
+            } else {
+                console.error('3D marker creation failed:', data.error);
+                // Try again after a delay
+                setTimeout(() => {
+                    if (currentMapMode === '3d' && lastPredictedLocation) {
+                        console.log("Retrying marker creation after failure");
+                        const iframe = document.getElementById('map3dFrame');
+                        if (iframe && iframe.contentWindow) {
+                            iframe.contentWindow.postMessage({
+                                action: 'createMarker',
+                                latitude: lastPredictedLocation.latitude,
+                                longitude: lastPredictedLocation.longitude
+                            }, '*');
+                        }
+                    }
+                }, 1000);
+            }
+        }
+    } catch (e) {
+        console.error('Error processing message from iframe:', e);
+    }
+}
+
+// Updated changeTilt function to work with full 3D
+function changeTilt(value) {
+    if (currentMapMode === '3d' && map && typeof map.setTilt === 'function') {
+        const tiltValue = parseInt(value, 10);
+        map.setTilt(tiltValue);
     }
 }
 
 // Add map style toggle function
 async function setMapStyle(style) {
     try {
-        const layers = document.querySelectorAll('.osmb-layer');
-        layers.forEach(layer => layer.remove());
-
-        const streetTileUrl = `https://api.maptiler.com/maps/basic-v2/{z}/{x}/{y}.png?key=${MAPTILER_KEY}`;
-        const satelliteTileUrl = `https://api.maptiler.com/maps/hybrid/{z}/{x}/{y}.jpg?key=${MAPTILER_KEY}`;
-
+        console.log(`Setting map style to: ${style}`);
+        
         // Update active button state
         const buttons = document.querySelectorAll('.style-btn');
         buttons.forEach(btn => btn.classList.remove('active'));
         const activeBtn = document.querySelector(`.style-btn[onclick*="${style}"]`);
         if (activeBtn) activeBtn.classList.add('active');
 
-        if (style === 'streets') {
-            await addMapTiles(streetTileUrl);
-            currentStyle = 'streets';
+        // Handle different map types
+        if (currentMapMode === '2d') {
+            // 2D Leaflet map
+            if (style === 'satellite') {
+                if (map.hasLayer(streetLayer)) {
+                    map.removeLayer(streetLayer);
+                }
+                if (!map.hasLayer(satelliteLayer)) {
+                    map.addLayer(satelliteLayer);
+                }
+                console.log('Switched to satellite view');
+            } else {
+                if (map.hasLayer(satelliteLayer)) {
+                    map.removeLayer(satelliteLayer);
+                }
+                if (!map.hasLayer(streetLayer)) {
+                    map.addLayer(streetLayer);
+                }
+                console.log('Switched to street view');
+            }
         } else {
-            await addMapTiles(satelliteTileUrl);
-            currentStyle = 'satellite';
+            // 3D map - send message to iframe
+            const iframe = document.getElementById('map3dFrame');
+            if (iframe && iframe.contentWindow) {
+                iframe.contentWindow.postMessage({
+                    action: 'changeStyle',
+                    style: style
+                }, '*');
+                console.log('Sent style change message to 3D map:', style);
+            }
         }
+
+        // Update current style
+        currentStyle = style;
     } catch (error) {
         console.error('Error toggling map style:', error);
     }
-}
-
-// Change building tilt
-function changeTilt(value) {
-    map.setTilt(value);
 }
 
 // Update location info function to include reverse geocoding
@@ -207,34 +781,59 @@ function minimizeSidebar() {
     sidebar.classList.toggle('minimized');
 }
 
-// Update the shareLocation function
+// Function to share the current location
 function shareLocation() {
     try {
-        // Get current position from map
-        const position = map.getPosition();  // Use getPosition instead of getCenter
+        let latitude, longitude;
+        let zoom = mapZoom; // Default fallback
         
-        if (!position) {
-            console.error('No position available');
-            return;
+        // Get location based on current map mode
+        if (currentMapMode === '2d' && map && typeof map.getCenter === 'function') {
+            // Leaflet API for 2D map
+            const center = map.getCenter();
+            latitude = center.lat;
+            longitude = center.lng;
+            zoom = map.getZoom();
+        } else if (currentMapMode === '3d' && map && typeof map.getPosition === 'function') {
+            // OSMBuildings API for 3D map
+            const position = map.getPosition();
+            latitude = position.latitude;
+            longitude = position.longitude;
+            zoom = map.getZoom();
+        } else {
+            // Fallback to last known position
+            latitude = mapCenter.lat;
+            longitude = mapCenter.lng;
         }
-
-        // Create URL with coordinates
+        
+        // Create shareable URL
         const url = new URL(window.location.href);
-        url.searchParams.set('lat', position.latitude.toFixed(4));
-        url.searchParams.set('lon', position.longitude.toFixed(4));
+        url.searchParams.set('lat', latitude.toFixed(6));
+        url.searchParams.set('lng', longitude.toFixed(6));
+        url.searchParams.set('z', zoom);
         
         // Copy to clipboard
         navigator.clipboard.writeText(url.toString())
             .then(() => {
-                alert('Location URL copied to clipboard!');
+                // Show success message
+                const copyMessage = document.createElement('div');
+                copyMessage.className = 'copy-message';
+                copyMessage.textContent = 'Link copied to clipboard!';
+                document.body.appendChild(copyMessage);
+                
+                // Remove after 3 seconds
+                setTimeout(() => {
+                    copyMessage.style.opacity = '0';
+                    setTimeout(() => copyMessage.remove(), 500);
+                }, 2500);
             })
             .catch(err => {
-                console.error('Failed to copy URL:', err);
-                alert('Failed to copy URL to clipboard');
+                console.error('Could not copy to clipboard:', err);
+                alert('Failed to copy link to clipboard. URL: ' + url.toString());
             });
     } catch (error) {
         console.error('Error sharing location:', error);
-        alert('Error sharing location');
+        alert('Error creating shareable link.');
     }
 }
 
@@ -289,7 +888,42 @@ function getDecimalCoordinates(gpsData, direction) {
 }
 
 // Function to create custom marker
-function createMarker(latitude, longitude) {
+function createMarker(lat, lng) {
+    console.log('createMarker called with:', lat, lng, 'Current marker:', currentMarker ? 'exists' : 'none');
+    
+    // Clear existing marker first
+    if (currentMarker) {
+        console.log('Removing existing marker');
+        if (typeof currentMarker.remove === 'function') {
+        currentMarker.remove();
+        } else if (currentMarker._icon) {
+            map.removeLayer(currentMarker);
+        }
+        currentMarker = null;
+    }
+    
+    // Create a new marker
+    console.log('Creating 2D marker at', lat, lng);
+    const marker = L.marker([lat, lng], {
+        icon: L.divIcon({
+            className: 'map-marker',
+        html: `
+            <div class="marker-dot"></div>
+            <div class="marker-pulse"></div>
+        `,
+            iconSize: [40, 40],
+            iconAnchor: [20, 20]
+        })
+    }).addTo(map);
+    
+    currentMarker = marker;
+    return marker;
+}
+
+// Improved 3D marker implementation
+function createMarker3D(latitude, longitude) {
+    console.log("Creating 3D marker at:", latitude, longitude);
+    
     // Remove previous marker if exists
     if (currentMarker) {
         currentMarker.remove();
@@ -344,16 +978,15 @@ function createMarker(latitude, longitude) {
         marker.style.visibility = 'hidden';
         clearTimeout(debounceTimeout);
         debounceTimeout = setTimeout(() => {
-          marker.style.visibility = 'visible';
+        marker.style.visibility = 'visible';
         }, 200);
         updateMarkerPosition();
-      }
+    }
 
     // Update on map changes
     map.on('change', handleMapChange);
     return marker;
 }
-
 
 // Load model when page loads
 async function loadModel() {
@@ -365,7 +998,120 @@ async function loadModel() {
     }
 }
 
-// Update the predictLocation function
+// Update location display function
+function updateLocationDisplay(location, isPrediction = false) {
+    console.log('updateLocationDisplay called with:', location, 'isPrediction:', isPrediction);
+    
+    // If this is a prediction result, update the lastPredictedLocation
+    if (isPrediction) {
+        lastPredictedLocation = {
+            latitude: location.latitude || location.lat,
+            longitude: location.longitude || location.lng
+        };
+        console.log('Updated lastPredictedLocation with prediction result:', lastPredictedLocation);
+        
+        // Set the global flag
+        predictionIsComplete = true;
+    }
+    
+    // Always update currentMapPosition
+    currentMapPosition = {
+        latitude: location.latitude || location.lat,
+        longitude: location.longitude || location.lng
+    };
+    
+    // For map centering, use the position that was passed in
+    const positionToCenter = {
+        latitude: location.latitude || location.lat,
+        longitude: location.longitude || location.lng
+    };
+    
+    // For marker creation, ONLY use lastPredictedLocation
+    const positionForMarker = lastPredictedLocation;
+    
+    console.log('Position for centering map:', positionToCenter);
+    console.log('Position for marker (predicted location):', positionForMarker);
+    
+    // Check if prediction is complete
+    const predictionComplete = predictionIsComplete || 
+                              document.getElementById('uploadStatus').textContent.includes('100%');
+    
+    // Update map position based on current mode
+    if (currentMapMode === '2d') {
+        // 2D map mode (Leaflet)
+        if (map && typeof map.setView === 'function') {
+            // Center map at the requested position
+            console.log('Setting 2D map center to:', positionToCenter);
+            map.setView([positionToCenter.latitude, positionToCenter.longitude], mapZoom);
+            
+            // Create marker ONLY at the predicted location and ONLY if prediction is complete
+            if (positionForMarker && predictionComplete) {
+                console.log('Creating 2D marker at predicted location:', positionForMarker);
+                createMarker(positionForMarker.latitude, positionForMarker.longitude);
+            } else {
+                console.log('Not creating marker - missing prediction or prediction incomplete');
+            }
+        }
+    } else if (currentMapMode === '3d') {
+        // 3D map mode (iframe)
+        const iframe = document.getElementById('map3dFrame');
+        if (iframe && iframe.contentWindow) {
+            // Center the map at the requested position
+            console.log('Setting 3D map center to:', positionToCenter);
+            iframe.contentWindow.postMessage({
+                action: 'setPosition',
+                latitude: positionToCenter.latitude,
+                longitude: positionToCenter.longitude,
+                zoom: mapZoom
+            }, '*');
+            
+            // Create marker ONLY at the predicted location and ONLY if prediction is complete
+            if (positionForMarker && predictionComplete) {
+                console.log('Creating 3D marker at predicted location:', positionForMarker);
+                iframe.contentWindow.postMessage({
+                    action: 'createMarker',
+                    latitude: positionForMarker.latitude,
+                    longitude: positionForMarker.longitude
+                }, '*');
+            } else {
+                console.log('Not creating 3D marker - missing prediction or prediction incomplete');
+            }
+        }
+    }
+    
+    // Update location info display with the position being viewed
+    updateLocationInfo(positionToCenter.latitude, positionToCenter.longitude);
+}
+
+// Add compatibility function to handle position in both APIs
+function getMapPosition() {
+    if (!map) return null;
+    
+    try {
+        if (currentMapMode === '3d' && typeof map.getPosition === 'function') {
+            // OSMBuildings API
+            return map.getPosition();
+        } else if (currentMapMode === '2d' && typeof map.getCenter === 'function') {
+            // Leaflet API
+            const center = map.getCenter();
+            return {
+                latitude: center.lat,
+                longitude: center.lng
+            };
+        }
+    } catch (e) {
+        console.warn('Error getting map position:', e);
+        return null;
+    }
+    
+    // Fallback to stored map center
+    return {
+        latitude: mapCenter.lat,
+        longitude: mapCenter.lng
+    };
+}
+
+// Update the predictLocation function to work with both map APIs
 async function predictLocation(imageElement) {
     try {
         // Generate a cache key from the image
@@ -397,7 +1143,10 @@ async function predictLocation(imageElement) {
             locationInfo.appendChild(analysisDiv);
             
             // Update display with cached coordinates
-            updateLocationDisplay(cachedResult);
+            updateLocationDisplay({
+                latitude: cachedResult.latitude,
+                longitude: cachedResult.longitude
+            }, true);
             return cachedResult;
         }
 
@@ -576,7 +1325,10 @@ async function predictLocation(imageElement) {
             predictionCache.set(imageHash, result);
             console.log('Cached new prediction with analysis:', result);
             
-            updateLocationDisplay(result);
+            updateLocationDisplay({
+                latitude: result.latitude,
+                longitude: result.longitude
+            }, true);
             return result;
         }
 
@@ -684,30 +1436,6 @@ async function reverseGeocode(latitude, longitude) {
     }
 }
 
-// Update the updateLocationDisplay function
-function updateLocationDisplay(result) {
-    if (result) {
-        // Update map position
-        map.setPosition({
-            latitude: result.latitude,
-            longitude: result.longitude
-        });
-
-        // Update coordinates in sidebar
-        document.getElementById('lat').textContent = result.latitude.toFixed(4);
-        document.getElementById('lng').textContent = result.longitude.toFixed(4);
-
-        // Get city and country from coordinates
-        reverseGeocode(result.latitude, result.longitude);
-
-        // Create/update marker
-        if (currentMarker) {
-            currentMarker.remove();
-        }
-        currentMarker = createMarker(result.latitude, result.longitude);
-    }
-}
-
 // Update the coordinate extraction function with better logging
 function extractCoordinates(text) {
     console.log('=== Starting coordinate extraction ===');
@@ -769,7 +1497,6 @@ function extractLocationName(text) {
     
     return sentences[0].trim();
 }
-
 
 // Update image handling to use prediction when GPS is not available
 document.getElementById('imageInput').addEventListener('change', async function(e) {
@@ -843,12 +1570,17 @@ document.getElementById('imageInput').addEventListener('change', async function(
                     else img.onload = resolve;
                   });
                   const prediction = await simulatePredictionProgress(predictLocation(img));
-                  //const prediction = await predictLocation(img);
                 
                 if (prediction && prediction.latitude && prediction.longitude) {
                     latitude = prediction.latitude;
                     longitude = prediction.longitude;
                     statusElement.textContent = 'Location predicted from image content';
+                    
+                    // Mark this as a prediction result
+                    updateLocationDisplay({
+                        latitude: latitude,
+                        longitude: longitude
+                    }, true);  // true indicates this is a prediction result
                 } else {
                     statusElement.textContent = 'Could not determine location';
                     return;
@@ -856,20 +1588,16 @@ document.getElementById('imageInput').addEventListener('change', async function(
             }
             
             if (latitude !== null && longitude !== null) {
-                // Update map position
-                map.setPosition({ latitude, longitude });
-                
-                // Create/update marker
-                currentMarker = createMarker(latitude, longitude);
-                
-                // Update location info
-                updateLocationInfo(latitude, longitude);
+                // Use the unified updateLocationDisplay function instead of directly calling map.setView
+                updateLocationDisplay({
+                    latitude: latitude,
+                    longitude: longitude
+                }, true);
             }
         } catch (error) {
             console.error('Error:', error);
             statusElement.textContent = 'Error processing image';
         }
-        // Check file size (20MB = 20 * 1024 * 1024 bytes)
     }
 });
 
@@ -958,14 +1686,11 @@ async function searchLocation(query) {
 }
 
 function goToLocation(lat, lon, name) {
-    map.setPosition({
+    // Mark search results as predictions (they become the new "truth")
+    updateLocationDisplay({
         latitude: parseFloat(lat),
         longitude: parseFloat(lon)
-    });
-    map.setZoom(16);
-    
-    // Update location info
-    updateLocationInfo(lat, lon);
+    }, true); // true means this is a prediction/truth
     
     // Clear search
     document.getElementById('searchInput').value = '';
@@ -996,11 +1721,46 @@ function simulatePredictionProgress(promise) {
       progress = 100;
       statusText.textContent = "Loading: " + progress + "%";
       progressBar.style.width = "100%";
-      // Optionally, you can hide the progress elements after a delay.
+      
+      // Set the global prediction complete flag
+      predictionIsComplete = true;
+      console.log("Prediction marked as complete!");
     });
     
     return promise;
-  }
+}
+
+// Add direct DOM event listeners for style buttons
+document.addEventListener('DOMContentLoaded', function() {
+    const satelliteBtn = document.querySelector('.style-btn[onclick*="satellite"]');
+    const streetBtn = document.querySelector('.style-btn[onclick*="streets"]');
+    
+    if (satelliteBtn) {
+        satelliteBtn.onclick = function(e) {
+            e.preventDefault();
+            setMapStyle('satellite');
+            return false;
+        };
+    }
+    
+    if (streetBtn) {
+        streetBtn.onclick = function(e) {
+            e.preventDefault();
+            setMapStyle('streets');
+            return false;
+        };
+    }
+    
+    // Also add a listener for any button with 'mapStyleToggle' ID
+    const toggleBtn = document.getElementById('mapStyleToggle');
+    if (toggleBtn) {
+        toggleBtn.onclick = function() {
+            const newStyle = currentStyle === 'streets' ? 'satellite' : 'streets';
+            setMapStyle(newStyle);
+            this.textContent = newStyle === 'streets' ? 'Satellite View' : 'Street View';
+        };
+    }
+});
   
 
 
