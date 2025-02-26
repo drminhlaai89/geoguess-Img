@@ -336,6 +336,18 @@
         function createMarker3D(latitude, longitude) {
             console.log("Creating 3D marker at:", latitude, longitude);
             
+            // Ensure lat and lng are numbers
+            latitude = parseFloat(latitude);
+            longitude = parseFloat(longitude);
+            
+            // Check if they're valid
+            if (isNaN(latitude) || isNaN(longitude)) {
+                console.error("Invalid coordinates provided:", latitude, longitude);
+                return null;
+            }
+            
+            console.log("Creating marker with parsed coordinates:", latitude, longitude);
+            
             // Remove previous marker if exists
             if (currentMarker) {
                 console.log("Removing previous 3D marker");
@@ -369,116 +381,114 @@
                 let isMapMoving = false;
                 let visibilityFallbackTimer;
 
-                // Function to ensure marker becomes visible again and update its position
+                // Function to ensure marker becomes visible and positioned correctly
                 function ensureMarkerVisible() {
                     console.log("Ensuring marker is visible");
                     isMapMoving = false;
                     
-                    // Force recalculation of position from the actual map position
                     try {
                         if (map) {
-                            const position = map.project(latitude, longitude, map.getZoom());
-                            if (position) {
-                                const rect = container.getBoundingClientRect();
+                            // Debug log the inputs to project function
+                            console.log("Projecting coordinates:", latitude, longitude);
+                            
+                            // Make sure coordinates are valid numbers
+                            if (isNaN(latitude) || isNaN(longitude)) {
+                                console.error("Invalid coordinates:", latitude, longitude);
+                                return;
+                            }
+                            
+                            // Get current position and add debug info
+                            const position = map.project(latitude, longitude);
+                            console.log("Raw position from project:", position);
+                            
+                            if (position && !isNaN(position.x) && !isNaN(position.y)) {
+                                // Set position directly 
+                                marker.style.left = position.x + 'px';
+                                marker.style.top = position.y + 'px';
                                 
-                                // Apply rotation adjustment
-                                const rotation = map.getRotation() * Math.PI / 180;
-                                const centerX = rect.width / 2;
-                                const centerY = rect.height / 2;
-                                
-                                // Calculate rotated position
-                                const dx = position.x - centerX;
-                                const dy = position.y - centerY;
-                                const rotatedX = dx * Math.cos(rotation) - dy * Math.sin(rotation);
-                                const rotatedY = dx * Math.sin(rotation) + dy * Math.cos(rotation);
-                                
-                                // Set marker position
-                                marker.style.left = (centerX + rotatedX) + 'px';
-                                marker.style.top = (centerY + rotatedY) + 'px';
-                                
-                                // Apply counter-rotation to keep marker upright
+                                // Only apply counter-rotation to keep marker upright
                                 marker.style.transform = `translate(-50%, -50%) rotate(${-map.getRotation()}deg)`;
                                 
-                                console.log("Marker repositioned at:", marker.style.left, marker.style.top);
+                                console.log("Marker repositioned at:", position.x, position.y);
+                                
+                                // Make it visible
+                                marker.style.display = 'block';
+                                marker.style.visibility = 'visible';
+                            } else {
+                                console.error("Invalid position from map.project:", position);
+                                
+                                // Alternative positioning method - use center of screen if projection fails
+                                const container = document.getElementById('map3d');
+                                if (container) {
+                                    const rect = container.getBoundingClientRect();
+                                    marker.style.left = (rect.width / 2) + 'px';
+                                    marker.style.top = (rect.height / 2) + 'px';
+                                    marker.style.transform = `translate(-50%, -50%)`;
+                                    console.log("Using fallback center position");
+                                    
+                                    // Make it visible
+                                    marker.style.display = 'block';
+                                    marker.style.visibility = 'visible';
+                                }
                             }
                         }
                     } catch (err) {
-                        console.error("Error in forced position update:", err);
+                        console.error("Error positioning marker:", err);
                     }
-                    
-                    // Now make it visible
-                    marker.style.display = 'block';
-                    marker.style.visibility = 'visible';
                 }
 
-                // Initial positioning for the marker - call immediately
+                // Initial positioning
                 ensureMarkerVisible();
                 
-                // Update position when map changes
+                // Update position when map changes (movement or rotation)
                 map.on('change', function() {
-                    // Update the marker position but don't change visibility
                     try {
                         if (!map) return;
                         
-                        const position = map.project(latitude, longitude, map.getZoom());
-                        if (position) {
-                            const rect = container.getBoundingClientRect();
+                        // Debug information
+                        console.log("Map change event - current coordinates:", latitude, longitude);
+                        
+                        // Make sure coordinates are valid numbers
+                        if (isNaN(latitude) || isNaN(longitude)) {
+                            console.error("Invalid coordinates on change:", latitude, longitude);
+                            return;
+                        }
+                        
+                        // Get fresh coordinates that account for current rotation
+                        const position = map.project(latitude, longitude);
+                        console.log("Position from project on change:", position);
+                        
+                        if (position && !isNaN(position.x) && !isNaN(position.y)) {
+                            // Set marker position directly
+                            marker.style.left = position.x + 'px';
+                            marker.style.top = position.y + 'px';
                             
-                            // Apply rotation adjustment
-                            const rotation = map.getRotation() * Math.PI / 180;
-                            const centerX = rect.width / 2;
-                            const centerY = rect.height / 2;
-                            
-                            // Calculate rotated position
-                            const dx = position.x - centerX;
-                            const dy = position.y - centerY;
-                            const rotatedX = dx * Math.cos(rotation) - dy * Math.sin(rotation);
-                            const rotatedY = dx * Math.sin(rotation) + dy * Math.cos(rotation);
-                            
-                            // Set marker position (but don't change visibility)
-                            marker.style.left = (centerX + rotatedX) + 'px';
-                            marker.style.top = (centerY + rotatedY) + 'px';
-                            
-                            // Apply counter-rotation to keep marker upright
+                            // Keep the marker upright regardless of map rotation
                             marker.style.transform = `translate(-50%, -50%) rotate(${-map.getRotation()}deg)`;
+                        } else {
+                            console.warn("Invalid position on map change:", position);
                         }
                     } catch (err) {
                         console.error("Error updating marker on map change:", err);
                     }
                 });
                 
-                // Handle map interaction start - hide marker
+                // Simplified event handlers for pointer interaction
                 map.on('pointerdown', function() {
-                    console.log("Map pointer down - hiding marker");
-                    isMapMoving = true;
                     marker.style.visibility = 'hidden';
-                    
-                    // Clear any existing visibility timers
-                    clearTimeout(debounceTimeout);
+                    isMapMoving = true;
                     clearTimeout(visibilityFallbackTimer);
-                    
-                    // Set fallback timer to ensure marker becomes visible again (500ms instead of 2000ms)
                     visibilityFallbackTimer = setTimeout(ensureMarkerVisible, 500);
                 });
                 
-                // Handle map interaction end - show marker after delay (100ms instead of 200ms)
                 map.on('pointerup', function() {
-                    console.log("Map pointer up - showing marker after delay");
                     clearTimeout(debounceTimeout);
                     debounceTimeout = setTimeout(ensureMarkerVisible, 100);
                 });
                 
-                // Handle move end - extra check for marker visibility (100ms instead of 200ms)
                 map.on('moveend', function() {
-                    console.log("Map move ended - updating marker");
                     clearTimeout(debounceTimeout);
                     debounceTimeout = setTimeout(ensureMarkerVisible, 100);
-                });
-                
-                // Create additional event listener for touch end (150ms instead of 300ms)
-                document.addEventListener('touchend', function() {
-                    console.log("Touch ended - ensuring marker visibility");
-                    setTimeout(ensureMarkerVisible, 150);
                 });
                 
                 currentMarker = marker;
