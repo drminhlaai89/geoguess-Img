@@ -781,62 +781,6 @@ function minimizeSidebar() {
     sidebar.classList.toggle('minimized');
 }
 
-// Function to share the current location
-function shareLocation() {
-    try {
-        let latitude, longitude;
-        let zoom = mapZoom; // Default fallback
-        
-        // Get location based on current map mode
-        if (currentMapMode === '2d' && map && typeof map.getCenter === 'function') {
-            // Leaflet API for 2D map
-            const center = map.getCenter();
-            latitude = center.lat;
-            longitude = center.lng;
-            zoom = map.getZoom();
-        } else if (currentMapMode === '3d' && map && typeof map.getPosition === 'function') {
-            // OSMBuildings API for 3D map
-            const position = map.getPosition();
-            latitude = position.latitude;
-            longitude = position.longitude;
-            zoom = map.getZoom();
-        } else {
-            // Fallback to last known position
-            latitude = mapCenter.lat;
-            longitude = mapCenter.lng;
-        }
-        
-        // Create shareable URL
-        const url = new URL(window.location.href);
-        url.searchParams.set('lat', latitude.toFixed(6));
-        url.searchParams.set('lng', longitude.toFixed(6));
-        url.searchParams.set('z', zoom);
-        
-        // Copy to clipboard
-        navigator.clipboard.writeText(url.toString())
-            .then(() => {
-                // Show success message
-                const copyMessage = document.createElement('div');
-                copyMessage.className = 'copy-message';
-                copyMessage.textContent = 'Link copied to clipboard!';
-                document.body.appendChild(copyMessage);
-                
-                // Remove after 3 seconds
-                setTimeout(() => {
-                    copyMessage.style.opacity = '0';
-                    setTimeout(() => copyMessage.remove(), 500);
-                }, 2500);
-            })
-            .catch(err => {
-                console.error('Could not copy to clipboard:', err);
-                alert('Failed to copy link to clipboard. URL: ' + url.toString());
-            });
-    } catch (error) {
-        console.error('Error sharing location:', error);
-        alert('Error creating shareable link.');
-    }
-}
-
 // Handle URL parameters on load
 function handleUrlParams() {
     const urlParams = new URLSearchParams(window.location.search);
@@ -1760,6 +1704,233 @@ document.addEventListener('DOMContentLoaded', function() {
             this.textContent = newStyle === 'streets' ? 'Satellite View' : 'Street View';
         };
     }
+});
+
+// Update the setupShareButton function to ensure it works with onclick attribute
+function setupShareButton() {
+    // Find share button by ID or class
+    const shareButton = document.getElementById('shareButton') || document.querySelector('.share-button');
+    
+    if (shareButton) {
+        // Remove any existing onclick attribute (will be handled by our event listener)
+        shareButton.removeAttribute('onclick');
+        
+        // Add event listener
+        shareButton.addEventListener('click', function(e) {
+            if (e) e.preventDefault();
+            openShareModal();
+        });
+    }
+    
+    // Also make the function available globally for onclick attributes
+    window.openShareModal = openShareModal;
+}
+
+// Update the share modal to use FontAwesome icons
+function openShareModal() {
+    // Get current location for sharing
+    const currentLat = lastPredictedLocation ? lastPredictedLocation.latitude : 
+                       (map && map.getCenter ? map.getCenter().lat : mapCenter.lat);
+    const currentLng = lastPredictedLocation ? lastPredictedLocation.longitude : 
+                       (map && map.getCenter ? map.getCenter().lng : mapCenter.lng);
+    const currentZoom = map && map.getZoom ? map.getZoom() : mapZoom;
+    
+    // Create share URL
+    const shareUrl = generateShareUrl(currentLat, currentLng, currentZoom);
+    
+    // Create modal if it doesn't exist
+    if (!document.getElementById('shareModal')) {
+        // First, make sure FontAwesome is loaded if not already present
+        if (!document.querySelector('link[href*="fontawesome"]')) {
+            const fontAwesomeLink = document.createElement('link');
+            fontAwesomeLink.rel = 'stylesheet';
+            fontAwesomeLink.href = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css';
+            document.head.appendChild(fontAwesomeLink);
+        }
+        
+        const modal = document.createElement('div');
+        modal.id = 'shareModal';
+        modal.className = 'share-modal';
+        modal.innerHTML = `
+            <div class="share-modal-content">
+                <span class="close-modal">&times;</span>
+                <h3>Share Location</h3>
+                <div class="share-buttons">
+                    <button class="share-facebook" title="Share on Facebook">
+                        <i class="fa-brands fa-facebook"></i>
+                        Facebook
+                    </button>
+                    <button class="share-twitter" title="Share on Twitter">
+                        <i class="fa-brands fa-twitter"></i>
+                        Twitter
+                    </button>
+                    <button class="share-whatsapp" title="Share on WhatsApp">
+                        <i class="fa-brands fa-whatsapp"></i>
+                        WhatsApp
+                    </button>
+                </div>
+                <div class="share-link-container">
+                    <input type="text" id="shareLink" readonly value="${shareUrl}">
+                    <button id="copyShareLink">Copy</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+        
+        // Style the modal with updated icon styles
+        const style = document.createElement('style');
+        style.textContent = `
+            .share-modal {
+                display: none;
+                position: fixed;
+                z-index: 10000;
+                left: 0;
+                top: 0;
+                width: 100%;
+                height: 100%;
+                background-color: rgba(0,0,0,0.6);
+            }
+            .share-modal-content {
+                background-color: white;
+                margin: 15% auto;
+                padding: 20px;
+                border-radius: 10px;
+                width: 80%;
+                max-width: 500px;
+                box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+                position: relative;
+            }
+            .close-modal {
+                position: absolute;
+                right: 15px;
+                top: 10px;
+                font-size: 24px;
+                font-weight: bold;
+                cursor: pointer;
+            }
+            .share-buttons {
+                display: flex;
+                justify-content: space-between;
+                margin: 20px 0;
+            }
+            .share-buttons button {
+                flex: 1;
+                margin: 0 10px;
+                padding: 10px;
+                border-radius: 5px;
+                border: none;
+                cursor: pointer;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                transition: background-color 0.3s;
+            }
+            .share-facebook {
+                background-color: #3b5998;
+                color: white;
+            }
+            .share-twitter {
+                background-color: #1da1f2;
+                color: white;
+            }
+            .share-whatsapp {
+                background-color: #25D366;
+                color: white;
+            }
+            .share-buttons i {
+                font-size: 30px;
+                margin-bottom: 5px;
+            }
+            .share-link-container {
+                display: flex;
+                margin-top: 15px;
+            }
+            .share-link-container input {
+                flex: 1;
+                padding: 10px;
+                border: 1px solid #ddd;
+                border-radius: 5px 0 0 5px;
+            }
+            .share-link-container button {
+                padding: 10px 15px;
+                background: #4CAF50;
+                color: white;
+                border: none;
+                border-radius: 0 5px 5px 0;
+                cursor: pointer;
+            }
+        `;
+        document.head.appendChild(style);
+        
+        // Add event listeners
+        const closeButton = modal.querySelector('.close-modal');
+        closeButton.addEventListener('click', function() {
+            modal.style.display = 'none';
+        });
+        
+        // Close modal when clicking outside
+        window.addEventListener('click', function(event) {
+            if (event.target === modal) {
+                modal.style.display = 'none';
+            }
+        });
+        
+        // Add copy link functionality
+        const copyButton = document.getElementById('copyShareLink');
+        copyButton.addEventListener('click', function() {
+            const linkInput = document.getElementById('shareLink');
+            linkInput.select();
+            document.execCommand('copy');
+            copyButton.textContent = 'Copied!';
+            setTimeout(() => {
+                copyButton.textContent = 'Copy';
+            }, 2000);
+        });
+        
+        // Add social media share handlers
+        const fbButton = modal.querySelector('.share-facebook');
+        fbButton.addEventListener('click', function() {
+            const shareUrl = document.getElementById('shareLink').value;
+            const fbShareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
+            window.open(fbShareUrl, '_blank', 'width=600,height=400');
+        });
+        
+        const twitterButton = modal.querySelector('.share-twitter');
+        twitterButton.addEventListener('click', function() {
+            const shareUrl = document.getElementById('shareLink').value;
+            const shareText = 'Check out this location I found!';
+            const twitterShareUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`;
+            window.open(twitterShareUrl, '_blank', 'width=600,height=400');
+        });
+        
+        // Replace Instagram handler with WhatsApp handler
+        const whatsappButton = modal.querySelector('.share-whatsapp');
+        whatsappButton.addEventListener('click', function() {
+            const shareUrl = document.getElementById('shareLink').value;
+            const shareText = 'Check out this location I found!';
+            const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText + ' ' + shareUrl)}`;
+            window.open(whatsappUrl, '_blank');
+        });
+    } else {
+        // Update existing modal with current URL
+        document.getElementById('shareLink').value = shareUrl;
+    }
+    
+    // Show the modal
+    document.getElementById('shareModal').style.display = 'block';
+}
+
+// Generate shareable URL with location parameters
+function generateShareUrl(lat, lng, zoom) {
+    const baseUrl = window.location.href.split('?')[0]; // Remove any existing query params
+    return `${baseUrl}?lat=${lat.toFixed(6)}&lng=${lng.toFixed(6)}&zoom=${zoom}`;
+}
+
+// Add this to your initialization code
+document.addEventListener('DOMContentLoaded', function() {
+    // Set up other initializations...
+    setupShareButton();
 });
   
 
