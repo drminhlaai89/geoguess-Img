@@ -493,6 +493,22 @@ async function toggleMapMode() {
             const url = `map3d.html?lat=${targetLat}&lng=${targetLng}&zoom=${mapZoom}&nomarker=true`;
             iframe.src = url;
             
+            // Add the iframe.onload handler here
+            iframe.onload = function() {
+                // Wait a brief moment for the map to fully initialize
+                setTimeout(() => {
+                    // If we have a marker position, create it now
+                    if (positionForMarker) {
+                        iframe.contentWindow.postMessage({
+                            action: 'createMarker',
+                            latitude: positionForMarker.latitude,
+                            longitude: positionForMarker.longitude
+                        }, '*');
+                        console.log('Sent create marker message to 3D map');
+                    }
+                }, 500);
+            };
+            
             // Wait for iframe to load with proper error handling
             await new Promise(resolve => {
                 iframe.onload = resolve;
@@ -1932,6 +1948,50 @@ document.addEventListener('DOMContentLoaded', function() {
     // Set up other initializations...
     setupShareButton();
 });
+
+// Add this function to update the map position based on prediction results
+function updateMapPosition(latitude, longitude, zoom) {
+    console.log(`Updating map position to: ${latitude}, ${longitude}, zoom: ${zoom}`);
+    
+    // Update the location info display
+    updateLocationInfo(latitude, longitude);
+    
+    // Different handling based on current map mode
+    if (currentMapMode === '2d') {
+        // For 2D map, use Leaflet's methods
+        if (map && typeof map.setView === 'function') {
+            map.setView([latitude, longitude], zoom || mapZoom);
+        }
+    } else if (currentMapMode === '3d') {
+        // For 3D map, send message to iframe
+        const iframe = document.getElementById('map3dFrame');
+        if (iframe && iframe.contentWindow) {
+            // Send position update to 3D map
+            iframe.contentWindow.postMessage({
+                action: 'setPosition',
+                latitude: latitude,
+                longitude: longitude,
+                zoom: zoom || mapZoom
+            }, '*');
+            
+            // If we have a prediction result, also update the marker
+            if (lastPredictedLocation) {
+                // Give the map time to update position, then create/update marker
+                setTimeout(() => {
+                    iframe.contentWindow.postMessage({
+                        action: 'createMarker',
+                        latitude: latitude,
+                        longitude: longitude
+                    }, '*');
+                }, 200);
+            }
+            
+            console.log('Sent position update to 3D map iframe');
+        } else {
+            console.warn('3D map iframe not found or not ready');
+        }
+    }
+}
   
 
 

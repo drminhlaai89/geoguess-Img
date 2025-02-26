@@ -97,6 +97,23 @@
             animation: pulse 1.5s infinite;
             z-index: 9999;
         }
+        .map3d-attribution {
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            background-color: rgba(255, 255, 255, 0.7);
+            padding: 2px 5px;
+            font-size: 11px;
+            z-index: 1000;
+            border-radius: 3px 0 0 0;
+        }
+        .map3d-attribution a {
+            color: #0078A8;
+            text-decoration: none;
+        }
+        .map3d-attribution a:hover {
+            text-decoration: underline;
+        }
     </style>
 </head>
 <body>
@@ -264,11 +281,38 @@
                                     }
                                     
                                     // Handle other message types...
+                                    if (event.data.action === 'createMarker') {
+                                        console.log('3D map creating marker at:', event.data.latitude, event.data.longitude);
+                                        createMarker3D(event.data.latitude, event.data.longitude);
+                                    }
+
+                                    if (event.data.action === 'setPosition') {
+                                        console.log('3D map setting position to:', event.data.latitude, event.data.longitude);
+                                        try {
+                                            // Set map position
+                                            map.setPosition({
+                                                latitude: event.data.latitude,
+                                                longitude: event.data.longitude
+                                            });
+                                            
+                                            // Set zoom if provided
+                                            if (event.data.zoom) {
+                                                map.setZoom(event.data.zoom);
+                                            }
+                                            
+                                            console.log('3D map position updated successfully');
+                                        } catch (error) {
+                                            console.error('Error setting 3D map position:', error);
+                                        }
+                                    }
                                 }
                             } catch (error) {
                                 console.error("Error processing message in 3D map:", error);
                             }
                         });
+                        
+                        // Add the attribution
+                        addAttribution();
                     } catch (error) {
                         console.error('Error initializing 3D map:', error);
                         document.getElementById('message').textContent = 'Error loading 3D map: ' + error.message;
@@ -442,6 +486,49 @@
             } catch (err) {
                 console.error("Error in createMarker3D:", err);
                 return null;
+            }
+        }
+
+        // Add attribution container to the map
+        function addAttribution() {
+            // Create attribution container if it doesn't exist
+            if (!document.getElementById('map3d-attribution')) {
+                const attribution = document.createElement('div');
+                attribution.id = 'map3d-attribution';
+                attribution.className = 'map3d-attribution';
+                
+                // Set the attribution text with links
+                attribution.innerHTML = `
+                    © <a href="https://www.maptiler.com/copyright/" target="_blank">MapTiler</a> 
+                    © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a>
+                    © <a href="https://osmbuildings.org/" target="_blank">OSM Buildings</a>
+                `;
+                
+                // Add to the map container
+                document.getElementById('map3d').appendChild(attribution);
+                
+                // Style the attribution container
+                const style = document.createElement('style');
+                style.textContent = `
+                    .map3d-attribution {
+                        position: absolute;
+                        bottom: 0;
+                        right: 0;
+                        background-color: rgba(255, 255, 255, 0.7);
+                        padding: 2px 5px;
+                        font-size: 11px;
+                        z-index: 1000;
+                        border-radius: 3px 0 0 0;
+                    }
+                    .map3d-attribution a {
+                        color: #0078A8;
+                        text-decoration: none;
+                    }
+                    .map3d-attribution a:hover {
+                        text-decoration: underline;
+                    }
+                `;
+                document.head.appendChild(style);
             }
         }
     </script>
